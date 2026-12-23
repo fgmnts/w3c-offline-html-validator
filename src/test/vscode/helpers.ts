@@ -5,8 +5,9 @@ import * as vscode from "vscode";
 export const fixtures = path.join(__dirname, "..", "..", "..", "test", "fixtures");
 export const fixture = (name: string) => vscode.Uri.file(path.join(fixtures, name));
 
+/** Our problems only; VS Code checks CSS by itself too. */
 export const messagesFor = (uri: vscode.Uri) =>
-  vscode.languages.getDiagnostics(uri).map((diagnostic) => diagnostic.message);
+  vscode.languages.getDiagnostics(uri).filter(({ source }) => source === "W3C").map(({ message }) => message);
 
 export async function until(what: string, check: () => boolean): Promise<void> {
   for (let i = 0; i < 300; i++) {
