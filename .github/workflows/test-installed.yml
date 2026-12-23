@@ -1,0 +1,57 @@
+name: Test installed packages
+
+# Installs packages that CI built in a clean VS Code on every platform, and
+# runs the VS Code tests against them.
+on:
+  push:
+    branches: [test/installed-packages]
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  # The CI run that built the packages.
+  BUILD_RUN: "51453638896"
+
+jobs:
+  test:
+    name: Installed on ${{ matrix.system }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { system: macOS Apple Silicon, os: macos-15, target: darwin-arm64 }
+          - { system: macOS Intel, os: macos-15-intel, target: darwin-x64 }
+          - { system: Linux x64, os: ubuntu-24.04, target: linux-x64 }
+          - { system: Linux arm64, os: ubuntu-24.04-arm, target: linux-arm64 }
+          - { system: Windows x64, os: windows-2025, target: win32-x64 }
+          # Windows on ARM has no package of its own, so it gets this one.
+          - { system: Windows arm64, os: windows-11-arm, target: universal }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - if: matrix.target == 'universal'
+        uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: "21"
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix-${{ matrix.target }}
+          path: package
+          run-id: ${{ env.BUILD_RUN }}
+          github-token: ${{ github.token }}
+      - run: npm ci
+      - run: npm run compile
+      - if: matrix.target == 'linux-arm64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64
+      - name: Install the package and test it
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/test-installed.mjs package/*.vsix

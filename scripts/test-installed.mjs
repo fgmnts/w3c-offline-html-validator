@@ -1,0 +1,56 @@
+// Installs a .vsix in a clean VS Code, as a user would, and runs the VS Code
+// tests against that copy: node scripts/test-installed.mjs <file.vsix>
+// Needs `npm run compile` for the tests themselves.
+import { spawnSync } from 'node:child_process';
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
+
+const root = path.join(import.meta.dirname, '..');
+const vsix = path.resolve(process.argv[2]);
+const windows = process.platform === 'win32';
+// Short, because macOS allows only 103 characters for the socket VS Code puts in here.
+const temp = mkdtempSync(path.join(tmpdir(), 'vsix-'));
+const [extensions, userData, empty] = ['e', 'u', 'd'].map((name) => path.join(temp, name));
+
+const vscodeExecutablePath = await downloadAndUnzipVSCode('stable');
+const [cli, ...cliArgs] = resolveCliArgsFromVSCodeExecutablePath(vscodeExecutablePath);
+const quote = (text) => (windows ? `"${text}"` : text);
+const install = spawnSync(
+	quote(cli),
+	[...cliArgs.filter((arg) => !/^--(extensions|user-data)-dir/.test(arg)), `--extensions-dir=${extensions}`, `--user-data-dir=${userData}`, '--install-extension', vsix].map(quote),
+	{ encoding: 'utf8', shell: windows }
+);
+console.log(install.stdout, install.stderr);
+const folder = readdirSync(extensions).find((name) => name.startsWith('fgmnts.'));
+if (install.status !== 0 || !folder) {
+	throw new Error('The package could not be installed');
+}
+
+// Before the extension starts, because it repairs this itself.
+const java = path.join(extensions, folder, 'validator', 'runtime', 'bin', windows ? 'java.exe' : 'java');
+const bundled = existsSync(java);
+if (bundled !== !vsix.includes('universal')) {
+	throw new Error(`Bundled Java runtime: ${bundled}`);
+}
+if (bundled) {
+	accessSync(java, constants.X_OK);
+}
+console.log(bundled ? 'Bundled Java is there and executable' : `No bundled Java, using ${process.env.JAVA_HOME}`);
+
+// VS Code only runs tests for an extension in development, so give it an empty one.
+mkdirSync(empty);
+writeFileSync(path.join(empty, 'package.json'), JSON.stringify({ name: 'empty', publisher: 'test', version: '0.0.1', engines: { vscode: '*' } }));
+const env = { INSTALLED_IN: extensions };
+if (bundled) {
+	// Proves that it does not need Java on the computer.
+	env.JAVA_HOME = '';
+}
+await runTests({
+	vscodeExecutablePath,
+	extensionDevelopmentPath: empty,
+	extensionTestsPath: path.join(root, 'scripts', 'installed-tests.cjs'),
+	extensionTestsEnv: env,
+	launchArgs: [path.join(root, 'test', 'fixtures'), `--extensions-dir=${extensions}`, `--user-data-dir=${userData}`],
+});
