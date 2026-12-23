@@ -93,3 +93,26 @@ jobs:
           path: ${{ env.VSIX }}
           if-no-files-found: error
           retention-days: 30
+
+  # The one check that main requires, so the jobs above can change freely.
+  gate:
+    name: CI passed
+    if: always()
+    needs: [test, package]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the job list, because `needs` does not show jobs that never got a machine.
+      - name: Every test and package job succeeded
+        run: bash .github/scripts/require-success.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Only develop goes to main
+        if: github.base_ref == 'main' && (github.head_ref != 'develop' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Merge into develop first, then run the 'Promote develop to main' workflow."
+          exit 1
