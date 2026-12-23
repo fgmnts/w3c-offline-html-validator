@@ -18,7 +18,7 @@ export async function validateWorkspace(validator: Validator): Promise<void> {
   }
 
   const run = new AbortController();
-  const withProblems = await vscode.window.withProgress(
+  const result = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: "W3C: Validating workspace", cancellable: true },
     (progress, token) => {
       token.onCancellationRequested(() => run.abort());
@@ -27,10 +27,14 @@ export async function validateWorkspace(validator: Validator): Promise<void> {
       );
     }
   );
-  if (run.signal.aborted) {
+  // Cancelled, or failed, which the validator has reported by itself.
+  if (!result) {
     return;
   }
-  const files = `${uris.length} ${uris.length === 1 ? "file" : "files"}`;
+  const { checked, withProblems } = result;
+  const skipped = uris.length - checked;
+  const files =
+    `${checked} ${checked === 1 ? "file" : "files"}` + (skipped ? ` (${skipped} could not be read, see the log)` : "");
   if (!withProblems) {
     void vscode.window.showInformationMessage(`W3C: Validated ${files}, no problems found.`);
     return;

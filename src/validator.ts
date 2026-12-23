@@ -96,30 +96,42 @@ export class Validator implements vscode.Disposable {
     }
   }
 
-  /** Checks files that need not be open. Resolves with how many have problems. */
+  /** Checks files that need not be open. Resolves with nothing when the validator failed or it was cancelled. */
   async validateFiles(
     uris: vscode.Uri[],
     cancelled: AbortSignal = new AbortController().signal,
     onProgress: (done: number) => void = () => undefined
-  ): Promise<number> {
+  ): Promise<{ checked: number; withProblems: number } | undefined> {
     this.batch.abort();
     this.batch = new AbortController();
     const signal = AbortSignal.any([cancelled, this.batch.signal]);
     const queue = [...uris];
     let done = 0;
+    let checked = 0;
     let withProblems = 0;
+    let failed = false;
     const work = async () => {
       for (let uri = queue.shift(); uri && !signal.aborted; uri = queue.shift()) {
         const key = uri.toString();
         const open = vscode.workspace.textDocuments.find((document) => document.uri.toString() === key);
-        const text = open?.getText() ?? Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+        let text: string;
+        try {
+          text = open?.getText() ?? Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+        } catch (error) {
+          // Deleted since it was found, or not ours to read. The others can still be checked.
+          log.error(`${uri.fsPath}: ${error instanceof Error ? error.message : error}`);
+          onProgress(++done);
+          continue;
+        }
         const languageId = uri.path.endsWith(".css") ? "css" : "html";
         const contentType = contentTypeOf({ languageId, fileName: uri.path }, readSettings(uri));
         const state = contentType && (await this.check(uri, text, contentType, signal, "server"));
         if (state?.kind === "failed") {
           // The others would fail the same way.
+          failed = true;
           queue.length = 0;
         } else if (state) {
+          checked++;
           this.keepAfterClose.add(key);
           if (open) {
             this.setState(key, open.version, state);
@@ -133,7 +145,7 @@ export class Validator implements vscode.Disposable {
     if (readSettings().validationMode === "singleRun") {
       this.engine.reset();
     }
-    return withProblems;
+    return failed || signal.aborted ? undefined : { checked, withProblems };
   }
 
   /** Checks a text and shows its problems. Resolves with nothing when cancelled. */

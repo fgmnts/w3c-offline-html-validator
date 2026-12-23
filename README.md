@@ -164,7 +164,7 @@ All names start with `OfflineW3cHTMLValidator.`
 ## **Known Issues**
 
 - `autoOpenProblems` takes focus from the editor; VS Code offers no other way to open the Problems pane.
-- **Validate Workspace** does not cover the extra `languages`.
+- **Validate Workspace** does not cover the extra `languages`, and always uses the server while it runs, also in `singleRun` mode.
 
 ---
 
