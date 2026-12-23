@@ -1,39 +1,191 @@
 {
   "name": "w3c-offline-html-validator",
   "displayName": "W3C Offline HTML Validator",
-  "description": "A VSCode extension for offline HTML validation using W3C standards.",
-  "version": "0.1.2",
+  "description": "Validate HTML, XHTML, CSS and SVG with the W3C Nu Html Checker (vnu), offline. Checks as you type, with an ignore list and quick fixes. No Java needed.",
+  "version": "0.2.0",
   "icon": "icon.png",
   "engines": {
     "vscode": "^1.93.0"
   },
   "repository": "https://github.com/fgmnts/w3c-offline-html-validator",
   "publisher": "fgmnts",
+  "license": "GPL-3.0-only",
   "categories": [
     "Linters"
   ],
   "keywords": [
     "html",
-    "validator",
+    "html validator",
     "w3c",
+    "vnu",
     "nu html checker",
-    "offline"
+    "css validator",
+    "svg",
+    "xhtml",
+    "offline",
+    "lint",
+    "linter",
+    "accessibility"
   ],
   "activationEvents": [
-    "onLanguage:html"
+    "onStartupFinished"
   ],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       {
+        "command": "offlineW3C.validateFile",
+        "title": "Validate Current File",
+        "category": "W3C"
+      },
+      {
+        "command": "offlineW3C.validateWorkspace",
+        "title": "Validate Workspace",
+        "category": "W3C"
+      },
+      {
         "command": "offlineW3C.toggleValidation",
-        "title": "Toggle W3C HTML Validation"
+        "title": "Turn Validation On or Off in This Workspace",
+        "category": "W3C"
+      },
+      {
+        "command": "offlineW3C.updateValidator",
+        "title": "Update Validator Now",
+        "category": "W3C"
+      },
+      {
+        "command": "offlineW3C.showLog",
+        "title": "Show Log",
+        "category": "W3C"
       }
     ],
     "configuration": {
       "type": "object",
       "title": "W3C Offline HTML Validator Settings",
       "properties": {
+        "OfflineW3cHTMLValidator.enabled": {
+          "type": "boolean",
+          "default": true,
+          "scope": "window",
+          "markdownDescription": "Validate files automatically. The status bar switches it for one workspace; the command *Validate Current File* always works."
+        },
+        "OfflineW3cHTMLValidator.validateOnOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Validate HTML files when they are opened or when switching between documents."
+        },
+        "OfflineW3cHTMLValidator.validateOnType": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Validate while you type, shortly after each pause. Needs `#OfflineW3cHTMLValidator.validationMode#` set to `server`."
+        },
+        "OfflineW3cHTMLValidator.validationMode": {
+          "type": "string",
+          "enum": [
+            "server",
+            "singleRun"
+          ],
+          "enumDescriptions": [
+            "Keep the validator running in the background, shared by all windows. Checks take milliseconds. Uses about 350 MB of memory, freed after 10 minutes without a check.",
+            "Start the validator for each check and stop it afterwards. Nothing stays in memory, but every check takes a second or more, and validating while typing is off."
+          ],
+          "default": "server",
+          "markdownDescription": "How to run the validator. Choose `singleRun` on a computer with little memory."
+        },
+        "OfflineW3cHTMLValidator.languages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "More language identifiers to validate as HTML, for example `php`, `twig`, `vue` or `nunjucks`. The checker does not know template syntax, so expect to use `#OfflineW3cHTMLValidator.ignore#` with these."
+        },
+        "OfflineW3cHTMLValidator.checkCss": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "Validate CSS files too. CSS inside HTML is always checked."
+        },
+        "OfflineW3cHTMLValidator.checkSvg": {
+          "type": "boolean",
+          "default": false,
+          "scope": "resource",
+          "markdownDescription": "Validate SVG files too. SVG inside HTML is always checked."
+        },
+        "OfflineW3cHTMLValidator.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**"
+          ],
+          "scope": "resource",
+          "markdownDescription": "Glob patterns of files not to validate."
+        },
+        "OfflineW3cHTMLValidator.ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Messages to ignore. Plain text matches any message that contains it, for example `Section lacks heading`. Write `/…/` for a regular expression. User and workspace lists add up. The quick fix on a problem fills this in for you."
+        },
+        "OfflineW3cHTMLValidator.ignorePresets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "frameworkAttributes",
+              "fragments"
+            ],
+            "enumDescriptions": [
+              "Attributes of Alpine, Vue, Angular, htmx and Livewire, such as @click, :class, x-data, v-if, *ngIf and hx-get.",
+              "Messages that only make sense for a complete page: missing doctype, title or lang attribute."
+            ]
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Ready-made groups of messages to ignore."
+        },
+        "OfflineW3cHTMLValidator.severityOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "information",
+              "hint",
+              "off"
+            ]
+          },
+          "default": {},
+          "scope": "resource",
+          "markdownDescription": "Changes the severity of messages. Keys are written like those in `ignore`, for example `\"Trailing slash on void elements\": \"hint\"`."
+        },
+        "OfflineW3cHTMLValidator.minimumSeverity": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "hint",
+          "scope": "resource",
+          "markdownDescription": "Hide messages below this severity."
+        },
+        "OfflineW3cHTMLValidator.filterFile": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "File with messages to ignore, relative to the workspace folder. It has the format of the checker's own `--filterfile`, so a CI job can use the same file: one regular expression per line that matches the whole message, and `#` for comments."
+        },
         "OfflineW3cHTMLValidator.autoOpenProblems": {
           "type": "boolean",
           "default": false,
@@ -49,10 +201,11 @@
           "default": true,
           "description": "VNU option: Disables language detection, so that documents are not checked for missing or mislabeled html[lang] attributes."
         },
-        "OfflineW3cHTMLValidator.enableDebugLogging": {
+        "OfflineW3cHTMLValidator.autoUpdate": {
           "type": "boolean",
-          "default": false,
-          "description": "Enable debug logging to the VSCode developer console."
+          "default": true,
+          "scope": "application",
+          "markdownDescription": "Look for a newer version of the checker once a week and install it, when it has been out for at least 7 days. It comes from the npm registry (package `vnu-jar`, about 30 MB); nothing about you or your files is sent. Turn this off to stay entirely offline."
         },
         "OfflineW3cHTMLValidator.javaPath": {
           "type": "string",
@@ -60,10 +213,10 @@
           "scope": "machine",
           "markdownDescription": "Path to a Java 17+ executable or JAVA_HOME folder. Leave empty to use the runtime bundled for your platform; if your package has none, `JAVA_HOME` and then `java` on the PATH are used."
         },
-        "OfflineW3cHTMLValidator.validateOnOpen": {
+        "OfflineW3cHTMLValidator.enableDebugLogging": {
           "type": "boolean",
-          "default": true,
-          "description": "Validate HTML files when they are opened or when switching between documents."
+          "default": false,
+          "description": "Write details of every validation to the \"W3C HTML Validator\" output channel."
         }
       }
     }
@@ -71,7 +224,7 @@
   "scripts": {
     "vscode:prepublish": "node -e \"fs.rmSync('out',{recursive:true,force:true})\" && npm run compile",
     "build:validator": "node scripts/build-validator.mjs",
-    "cp": "npm run build:validator && vsce package --skip-license",
+    "cp": "npm run build:validator && vsce package",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src",
@@ -91,5 +244,10 @@
     "eslint": "^9.39.5",
     "typescript": "^5.9.3",
     "vnu-jar": "26.12.12"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
   }
 }
