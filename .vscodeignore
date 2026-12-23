@@ -1,3 +1,4 @@
+.claude/**
 .vscode/**
 .vscode-test/**
 src/**
@@ -9,5 +10,11 @@ vsc-extension-quickstart.md
 **/*.map
 **/*.ts
 **/.vscode-test.*
-todo.md
-todo-dl-bin.js
+**/.DS_Store
+.github/**
+scripts/**
+test/**
+out/test/**
+.nvmrc
+*.vsix
+.npmrc

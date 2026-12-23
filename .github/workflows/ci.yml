@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+  # The release workflow builds with these same jobs.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  # Tests and package share a job, so each platform needs only one machine.
+  # Apple Silicon ones are scarce, and a job that does not get one is cancelled.
+  package:
+    name: Test and package ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runtime is built on its own platform, so the smoke test really runs it.
+        include:
+          - { target: darwin-arm64, os: macos-15, test: true }
+          - { target: darwin-x64, os: macos-15-intel }
+          - { target: linux-x64, os: ubuntu-24.04, test: true }
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: win32-x64, os: windows-2025, test: true }
+          - { target: win32-arm64, os: windows-11-arm, test: true }
+          # No runtime inside: every other platform, with the user's own Java.
+          - { target: universal, os: ubuntu-24.04 }
+    env:
+      UNIVERSAL: ${{ matrix.target == 'universal' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - run: npm ci
+      - run: npm run build:validator -- ${{ matrix.target == 'universal' && '--jar-only' || '' }}
+      - if: matrix.test
+        run: npm run lint
+      - if: matrix.test
+        run: npm run compile
+      - if: matrix.test
+        run: npm run test:unit
+      - name: Package
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="w3c-offline-html-validator-$version-${{ matrix.target }}.vsix"
+          target=(--target "${{ matrix.target }}")
+          if [ "$UNIVERSAL" = true ]; then target=(); fi
+          npx vsce package "${target[@]}" --out "$file"
+          echo "VSIX=$file" >> "$GITHUB_ENV"
+      - name: Smoke test
+        shell: bash
+        run: node scripts/smoke-test.mjs "$VSIX" $([ "$UNIVERSAL" = true ] && echo --system-java)
+      - name: Get what VS Code needs on Linux arm64
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb libnss3 libatk-bridge2.0-0t64 libgtk-3-0t64 libgbm1 libasound2t64
+      # The tests of `npm run test:vscode`, but with the package that users get.
+      - name: Install the package in VS Code and test it
+        shell: bash
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}node scripts/test-installed.mjs "$VSIX"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix-${{ matrix.target }}
+          path: ${{ env.VSIX }}
+          if-no-files-found: error
+          retention-days: 30
+
+  # The one check that main requires, so the jobs above can change freely.
+  gate:
+    name: CI passed
+    if: always()
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the job list, because `needs` does not show jobs that never got a machine.
+      - name: Every test and package job succeeded
+        run: bash .github/scripts/require-success.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Only develop goes to main
+        if: github.base_ref == 'main' && (github.head_ref != 'develop' || github.event.pull_request.head.repo.full_name != github.repository)
+        run: |
+          echo "::error::Merge into develop first, then run the 'Promote develop to main' workflow."
+          exit 1
