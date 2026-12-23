@@ -15,6 +15,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
   - [Commands](#commands)
   - [CSS, SVG and Templates](#css-svg-and-templates)
   - [Ignoring Messages](#ignoring-messages)
+    - [Keep the Rules of 0.1.2](#keep-the-rules-of-012)
   - [Memory Use and Multiple Windows](#memory-use-and-multiple-windows)
   - [Updates of the Checker](#updates-of-the-checker)
 - [Extension Settings](#extension-settings)
@@ -118,6 +119,33 @@ Or put a comment in the document. The text after the keyword is optional and lim
 Nothing in here is reported.
 <!-- w3c-enable -->
 ```
+
+#### **Keep the Rules of 0.1.2**
+
+Version 0.1.2 came with the checker of June 2020. To get close to what that one reported, add this to your settings:
+
+```jsonc
+"OfflineW3cHTMLValidator.ignore": [
+  // Reported now, but not in 0.1.2
+  "Trailing slash on void elements",
+  "Consider adding a “lang” attribute",
+  "none of them has a computed heading level of 1",
+  "/^The heading .+ skipping \\d+ heading level/",
+  "The “aria-labelledby” attribute must not be specified on",
+  "/^The “role” attribute must not be used on (a “t[dr]”|any “summary”) element/",
+  "/“hidden” must not have an “autocomplete” attribute/",
+  "omit the “action” attribute"
+],
+"OfflineW3cHTMLValidator.severityOverrides": {
+  // Warnings in 0.1.2, errors now
+  "The “aria-label” attribute must not be specified on": "warning",
+  "“hidden” must not have any “aria-*” attributes": "warning",
+  // Errors in 0.1.2, warnings now
+  "element is obsolete. Use CSS instead": "error"
+}
+```
+
+Remove a line to get that rule back. This covers the differences you see most, not every rule. The checker still knows today's HTML and CSS, so it accepts things 0.1.2 did not know, such as `inert`, `popover` and `aspect-ratio`. "Section lacks heading" was already in 0.1.2; add it to `ignore` if you do not want it.
 
 To share a list with a CI job, set `filterFile` to a file in the format of the checker's `--filterfile`.
 

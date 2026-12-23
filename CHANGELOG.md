@@ -8,7 +8,7 @@ A new checker, an ignore list, more file types and much faster checks.
 
 ### When you update from 0.1.2
 
-- The checker is six years newer, so it can report problems in files that were clean before, and drop old ones. Use the new ignore settings for messages you do not want.
+- The checker is six years newer, so it can report problems in files that were clean before, and drop old ones. Use the new ignore settings for messages you do not want; the README has an example that comes close to the rules of 0.1.2.
 - The validator now stays in memory between checks (about 350 MB, shared by all windows). Set `validationMode` to `singleRun` if that is too much.
 - If you had turned validation off, it stays off: that is now the `enabled` setting.
 
@@ -50,6 +50,7 @@ A new checker, an ignore list, more file types and much faster checks.
 
 - A bundled runtime that lost its executable bit on macOS or Linux is repaired when the extension starts it.
 - No more "Validator produced no output" popup when switching tabs, typing or saving during a validation.
+- With `noLangDetect` off, the same text gets the same answer about its language every time.
 - Problems underline the whole element instead of one position after it.
 - Info messages are shown as info instead of as warnings, and problems are labelled "W3C".
 - Changed settings apply right away, without a reload.
