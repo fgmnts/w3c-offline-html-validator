@@ -41,7 +41,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
   | SVG (`.svg`) | with `checkSvg` |
   | PHP, Twig, Vue, Nunjucks and other templates | with `languages` |
 
-- **Status bar**: shows the number of problems in the current file, or a green check when there are none. Click it to open the Problems pane; hover for more actions. It changes together with the problems, at the next check.
+- **Status bar**: shows the number of problems in the current file, or a green check when there are none. Click it to open the Problems pane; hover for more actions. It changes together with the problems, at the next check. To change the green, set `offlineW3C.passedForeground` in `workbench.colorCustomizations`.
 - **Native on every platform**: Windows, Linux (x64 and arm64) and macOS (Apple Silicon and Intel).
 
 ---
@@ -217,6 +217,7 @@ Contributions are welcome! Please follow these steps:
 
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
    - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
+   - GitHub is often short of Apple Silicon machines, and cancels a job that waits 15 minutes for one. The **Retry lost jobs** workflow runs those again by itself; after five hours, choose **Re-run failed jobs**.
    - Merge that pull request with a merge commit. **This publishes the new version**: the **Release** workflow tests and builds everything again, publishes all packages to the Marketplace and tags the version. Without a new version it publishes nothing.
    - Once, beforehand: at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), open the publisher, select **Trusted Publishing** and create a policy with repository owner `fgmnts`, repository `w3c-offline-html-validator`, workflow `release.yml` and environment `marketplace`.
 
