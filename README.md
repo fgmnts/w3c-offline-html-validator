@@ -210,8 +210,8 @@ Contributions are welcome! Please follow these steps:
 
 6. **Release** (maintainers):
 
-   - Raise `version` in `package.json`, move the changes in `CHANGELOG.md` under that version, and get both onto `main`.
-   - Tag that commit and push the tag, for example `git tag v0.2.0 && git push origin v0.2.0`. The **Release** workflow tests and builds everything again and publishes all packages to the Marketplace.
+   - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
+   - Merge `develop` into `main`. The **Release** workflow then tests and builds everything again, publishes all packages to the Marketplace and tags the version. Without a new version it publishes nothing.
    - Once, beforehand: at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), open the publisher, select **Trusted Publishing** and create a policy with repository owner `fgmnts`, repository `w3c-offline-html-validator`, workflow `release.yml` and environment `marketplace`.
 
 ---
