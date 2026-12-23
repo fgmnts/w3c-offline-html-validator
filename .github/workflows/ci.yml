@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JAVA_VERSION: "21"
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025, macos-15]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - run: npm ci
+      - run: npm run build:validator
+      - run: npm run lint
+      - run: npm run compile
+      - run: npm run test:unit
+      - name: Test in VS Code
+        run: ${{ runner.os == 'Linux' && 'xvfb-run -a ' || '' }}npm run test:vscode
+
+  package:
+    name: Package ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each runtime is built on its own platform, so the smoke test really runs it.
+        include:
+          - { target: darwin-arm64, os: macos-15 }
+          - { target: darwin-x64, os: macos-15-intel }
+          - { target: linux-x64, os: ubuntu-24.04 }
+          - { target: linux-arm64, os: ubuntu-24.04-arm }
+          - { target: win32-x64, os: windows-2025 }
+          # No runtime inside: every other platform, with the user's own Java.
+          - { target: universal, os: ubuntu-24.04 }
+    env:
+      UNIVERSAL: ${{ matrix.target == 'universal' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+      - run: npm ci
+      - run: npm run build:validator -- ${{ matrix.target == 'universal' && '--jar-only' || '' }}
+      - name: Package
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          file="w3c-offline-html-validator-$version-${{ matrix.target }}.vsix"
+          target=(--target "${{ matrix.target }}")
+          if [ "$UNIVERSAL" = true ]; then target=(); fi
+          npx vsce package --skip-license "${target[@]}" --out "$file"
+          echo "VSIX=$file" >> "$GITHUB_ENV"
+      - name: Smoke test
+        shell: bash
+        run: node scripts/smoke-test.mjs "$VSIX" $([ "$UNIVERSAL" = true ] && echo --system-java)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix-${{ matrix.target }}
+          path: ${{ env.VSIX }}
+          if-no-files-found: error
+          retention-days: 30
