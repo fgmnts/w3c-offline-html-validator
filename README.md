@@ -43,7 +43,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
   | PHP, Twig, Vue, Nunjucks and other templates | with `languages` |
 
 - **Status bar**: shows the number of problems in the current file, or a green check when there are none. Click it to open the Problems pane; hover for more actions. It changes together with the problems, at the next check. To change the green, set `offlineW3C.passedForeground` in `workbench.colorCustomizations`.
-- **Native on every platform**: Windows, Linux (x64 and arm64) and macOS (Apple Silicon and Intel).
+- **Native on every platform**: Windows and Linux (x64 and arm64) and macOS (Apple Silicon and Intel).
 
 ---
 
@@ -51,7 +51,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
 
 - **Visual Studio Code** version **1.93.0** or higher.
 - **Operating System**: Windows, macOS, or Linux.
-- **No additional installations required**: the packages for macOS (Apple Silicon and Intel), Linux (x64 and arm64) and Windows (x64) contain the validator and a native Java runtime.
+- **No additional installations required**: the packages for macOS (Apple Silicon and Intel), Linux (x64 and arm64) and Windows (x64 and arm64) contain the validator and a native Java runtime.
 - On any other platform you need **Java 17 or newer**, found through `OfflineW3cHTMLValidator.javaPath`, `JAVA_HOME` or the PATH.
 
 ---
