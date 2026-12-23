@@ -4,10 +4,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
+- `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
+
 ### Changed
 
+- The bundled validator goes from version 20.6.30 (2020) to 26.12.12.
+- Each platform gets its own package with one Java runtime, so downloads are much smaller.
 - The extension is listed under **Linters** in the Marketplace.
 - Release notes moved from the README to this file.
+
+### Removed
+
+- The `rosetta` and `rosettaComplex` settings.
 
 ### Fixed
 

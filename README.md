@@ -57,16 +57,8 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 
 - **Visual Studio Code** version **1.93.0** or higher.
 - **Operating System**: Windows, macOS, or Linux.
-- **No additional installations required**: All necessary binaries are included.
-- **Apple Silicon Macs (M1/M2/M3/M4)**: 
-  - **Rosetta 2** is required for the included Java runtime. 
-  - **Important**: Rosetta 2 is NOT automatically installed when the extension runs from terminal/command line. You must install it manually.
-  - **Manual Installation**: Run this command in Terminal to install Rosetta 2:
-    ```bash
-    softwareupdate --install-rosetta --agree-to-license
-    ```
-  - For more information, see [Apple's Rosetta 2 documentation](https://support.apple.com/en-us/102527).
-  - The extension includes settings (`OfflineW3cHTMLValidator.rosetta` and `OfflineW3cHTMLValidator.rosettaComplex`) to help with Rosetta 2 detection and installation.
+- **No additional installations required**: the packages for macOS (Apple Silicon and Intel), Linux (x64 and arm64) and Windows (x64) contain the validator and a native Java runtime.
+- On any other platform you need **Java 17 or newer**, found through `OfflineW3cHTMLValidator.javaPath`, `JAVA_HOME` or the PATH.
 
 ---
 
@@ -127,17 +119,12 @@ The extension contributes the following settings:
    - **Default**: `false`
    - **Description**: Enable debug logging to the VSCode developer console.
 
-5. **`OfflineW3cHTMLValidator.rosetta`**:
-   - **Type**: `boolean`
-   - **Default**: `false`
-   - **Description**: Enable Rosetta 2 detection and installation. Required for Apple Silicon Macs (M1/M2/M3/M4) to run the included Java runtime.
+5. **`OfflineW3cHTMLValidator.javaPath`**:
+   - **Type**: `string`
+   - **Default**: empty
+   - **Description**: Path to a Java 17+ executable or `JAVA_HOME` folder, used instead of the bundled runtime.
 
-6. **`OfflineW3cHTMLValidator.rosettaComplex`**:
-   - **Type**: `boolean`
-   - **Default**: `false`
-   - **Description**: Enable complex Rosetta 2 detection and installation. Alternative detection method for Apple Silicon Macs.
-
-7. **`OfflineW3cHTMLValidator.validateOnOpen`**:
+6. **`OfflineW3cHTMLValidator.validateOnOpen`**:
    - **Type**: `boolean`
    - **Default**: `true`
    - **Description**: Validate HTML files when they are opened or when switching between documents.
@@ -150,9 +137,6 @@ The extension contributes the following settings:
   - The extension uses status bar messages instead of pop-up notifications to inform about validation results due to limitations in programmatically dismissing pop-ups.
 - **Focus Management**:
   - The `autoOpenProblems` setting will take focus away from the editor when automatically opening the Problems pane. This is a VS Code limitation and cannot be avoided.
-- **Rosetta 2 Auto-Installation**:
-  - Rosetta 2 is not automatically installed when the extension runs from terminal/command line (which is how VS Code extensions execute processes). This differs from running GUI apps directly, where macOS prompts for Rosetta 2 installation.
-  - Users must manually install Rosetta 2 using the terminal command: `softwareupdate --install-rosetta --agree-to-license`
 - **Performance on Large Files**:
   - Validation may be slower for very large HTML files.
 
@@ -167,12 +151,6 @@ See [CHANGELOG.md](CHANGELOG.md).
 ## **Contributing**
 
 Contributions are welcome! Please follow these steps:
-
-0. **Install VSCE**:
-
-   ```bash
-   npm install -g @vscode/vsce
-   ```
 
 1. **Fork the Repository**:
 
@@ -193,48 +171,16 @@ Contributions are welcome! Please follow these steps:
 
 4. **Development Workflow**:
 
-   - **Use Node.js Version 22**:
-     ```bash
-     nvm use 22
-     ```
-   - **Compile the Extension**:
-     ```bash
-     npm run compile
-     ```
-   - **Package the Extension**:
-     ```bash
-     npm run cp
-     ```
-     This command compiles the TypeScript code and creates a `.vsix` package file for local installation or distribution.
-   - **Publish the Extension**:
-     ```bash
-     npm run cpp
-     ```
-     This command compiles, packages, and publishes the extension to the Visual Studio Code Marketplace.
-   - **Manual Packaging** (Alternative):
-     ```bash
-     vsce package
-     ```
-   - **Manual Publishing** (Alternative):
-     ```bash
-     vsce publish
-     ```
-   - **Run in Debug Mode**:
-     - Press `F5` in VSCode to launch the extension in a new Extension Development Host window.
+   - Use the Node.js version from `.nvmrc`, and a JDK (17 or newer) in `JAVA_HOME`.
+   - **`npm run build:validator`**: puts `vnu.jar` and a Java runtime for your machine in `validator/`. Needed once, and after a `vnu-jar` update. Add `-- --jar-only` to use your own Java instead.
+   - Press `F5` in VSCode to launch the extension in a new Extension Development Host window.
+   - **`npm test`**: unit tests, then tests inside VS Code. **`npm run lint`** checks the code.
+   - **`npm run cp`**: creates a `.vsix` package for your machine.
 
-5. **Available NPM Scripts**:
+   CI builds and tests a package for every platform on each pull request; they are under **Artifacts** on the CI run.
 
-   The project includes several convenient npm scripts for development and publishing:
-
-   - **`npm run compile`**: Compiles TypeScript source code to JavaScript
-   - **`npm run cp`**: Short for "compile and package" - compiles the code and creates a `.vsix` package file
-   - **`npm run cpp`**: Short for "compile, package, and publish" - compiles, packages, and publishes to the marketplace
-   - **`npm run lint`**: Runs ESLint to check code quality
-   - **`npm test`**: Runs the test suite
-   - **`npm run watch`**: Runs TypeScript compiler in watch mode for development
-
-6. **Submit a Pull Request**:
-   - Push your changes to your fork and submit a pull request to the `main` branch.
+5. **Submit a Pull Request**:
+   - Push your changes to your fork and submit a pull request to the `develop` branch.
 
 ---
 

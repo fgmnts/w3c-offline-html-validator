@@ -10,3 +10,10 @@ vsc-extension-quickstart.md
 **/*.ts
 **/.vscode-test.*
 **/.DS_Store
+.github/**
+scripts/**
+test/**
+out/test/**
+.nvmrc
+*.vsix
+.npmrc

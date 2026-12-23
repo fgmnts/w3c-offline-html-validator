@@ -1,12 +1,8 @@
 // src/extension.ts
 import * as vscode from "vscode";
 import * as childProcess from "child_process";
-import * as path from "path";
-import * as fs from "fs";
-import * as os from "os";
-import { detectRosettaComplex, detectRosettaSimple } from "./detect_rosetta";
+import { resolveRuntime } from "./runtime";
 
-let vnuExecutable: string;
 let isValidationEnabled = true;
 let statusBarItem: vscode.StatusBarItem;
 let hasErrors = false;
@@ -15,7 +11,6 @@ let _context: vscode.ExtensionContext;
 let hasValidated = false;
 let globalErrorCount = 0;
 let globalWarningCount = 0;
-let isWindows = false;
 
 // Animation variables
 let animationInterval: NodeJS.Timeout | null = null;
@@ -41,18 +36,6 @@ function log(...args: any[]) {
 export async function activate(context: vscode.ExtensionContext) {
   console.log(`${logTag} Activating W3C Offline HTML Validator extension`); // always log this
   _context = context;
-  let extensionPath = context.extensionPath;
-
-  if (os.platform() === "win32") {
-    // On Windows, remove leading slash if present
-    extensionPath = removeLeadingSlashOrBackslash(extensionPath);
-    isWindows = true;
-  }
-
-  if (!extensionPath) {
-    vscode.window.showErrorMessage("Unable to determine the extension path.");
-    return;
-  }
   // Create diagnostic collection
   const diagnosticCollection =
     vscode.languages.createDiagnosticCollection("html-validator");
@@ -72,63 +55,11 @@ export async function activate(context: vscode.ExtensionContext) {
   // log(`───────────────────────────────────────────────────────────────────────`);
   // log(` Settings:`, config.inspect("OfflineW3cHTMLValidator"));
   log(`CONFIG | enableDebugLogging:`, config.get<boolean>("enableDebugLogging", false));
-  log(`CONFIG | rosetta:`, config.get<boolean>("rosetta", false));
-  log(`CONFIG | rosettaComplex:`, config.get<boolean>("rosettaComplex", false));
   log(`CONFIG | validateOnOpen:`, config.get<boolean>("validateOnOpen", false));
   log(`CONFIG | noStream:`, config.get<boolean>("noStream", true));
   log(`CONFIG | noLangDetect:`, config.get<boolean>("noLangDetect", true));
   log(`CONFIG | autoOpenProblems:`, config.get<boolean>("autoOpenProblems", false));
   // log(`───────────────────────────────────────────────────────────────────────`);
-
-
-
-
-  switch (os.platform()) {
-    case "darwin": // macOS
-      // if rosetta check enabled check wheter to run complex or else simple
-      if (config.get<boolean>("rosetta", false)) {
-        if (config.get<boolean>("rosettaComplex", false)) {
-          detectRosettaComplex(extensionPath);
-        } else {
-          detectRosettaSimple();
-        }
-      }
-      vnuExecutable = path.join(
-        extensionPath,
-        "validator",
-        "vnu.osx",
-        "vnu-runtime-image",
-        "bin",
-        "vnu"
-      );
-      break;
-    case "win32": // Windows
-      vnuExecutable = path.join(
-        extensionPath,
-        "validator",
-        "vnu.windows",
-        "vnu-runtime-image",
-        "bin",
-        "vnu.bat"
-      );
-      break;
-    case "linux": // Linux
-      vnuExecutable = path.join(
-        extensionPath,
-        "validator",
-        "vnu.linux",
-        "vnu-runtime-image",
-        "bin",
-        "vnu"
-      );
-      break;
-    default:
-      vscode.window.showErrorMessage("Unsupported OS platform.");
-      return;
-  }
-
-  log("BINARY |", vnuExecutable);
-
 
   // Create the status bar item
   statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, -100);
@@ -337,17 +268,6 @@ function cleanupProcess() {
   }
 }
 
-function removeLeadingSlashOrBackslash(str: string) {
-  if (!str) {
-    return "";
-  }
-  if (str.startsWith("\\") || str.startsWith("/")) {
-    return str.substring(1);
-  }
-  return str;
-}
-
-
 function validate(
   document: vscode.TextDocument,
   diagnosticCollection: vscode.DiagnosticCollection
@@ -357,14 +277,6 @@ function validate(
     cleanupProcess();
     return;
   }
-  // // Check if vnuExecutable exists
-  // if (!vnuExecutable || !fs.existsSync(vnuExecutable)) {
-  //   vscode.window.showErrorMessage("vnu executable not found. Expected path: " + vnuExecutable);
-  //   stopAnimation();
-  //   cleanupProcess();
-  //   return;
-  // }
-
   log("Validating document", document.uri.fsPath);
 
   animateStatusBarItem();
@@ -373,23 +285,22 @@ function validate(
   const config = vscode.workspace.getConfiguration("OfflineW3cHTMLValidator");
   const noStream = config.get<boolean>("noStream", true);
   const noLangDetect = config.get<boolean>("noLangDetect", true);
-  // Quote paths to handle spaces safely on Windows
+  const runtime = resolveRuntime(_context.extensionPath, config.get<string>("javaPath", ""));
   const args = [
+    "-jar", runtime.jar,
     "--format", "json",
     "--exit-zero-always",
     ...(noStream ? ["--no-stream"] : []),
     ...(noLangDetect ? ["--no-langdetect"] : []),
-    "--",
-    isWindows ? `"${filePath}"` : filePath // quote the path if using shell
-    // filePath
+    filePath
   ];
-  log("COMMAND |", isWindows ? `"${vnuExecutable}"` : vnuExecutable, args.join(" "));
+  log("COMMAND |", runtime.java, args.join(" "));
 
   // Clean up any existing process
   cleanupProcess();
 
   try {
-    currentProcess = childProcess.spawn(isWindows ? `"${vnuExecutable}"` : vnuExecutable, args, { shell: isWindows });
+    currentProcess = childProcess.spawn(runtime.java, args);
   } catch (spawnError) {
     const errorMessage = spawnError instanceof Error ? spawnError.message : "Unknown spawn error";
     vscode.window.showErrorMessage(`Failed to start validator process: ${errorMessage}`);
@@ -423,7 +334,11 @@ function validate(
       clearTimeout(currentTimeout);
       currentTimeout = null;
     }
-    vscode.window.showErrorMessage(`Validator process error: ${error.message}`);
+    vscode.window.showErrorMessage(
+      runtime.bundled
+        ? `Validator process error: ${error.message}`
+        : `Could not run Java (${runtime.java}): ${error.message}. Install Java 17 or newer, or set OfflineW3cHTMLValidator.javaPath.`
+    );
     stopAnimation();
   });
 

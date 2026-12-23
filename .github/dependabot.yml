@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Keeps the bundled validator current. A release must be 7 days old first,
+  # so a broken or withdrawn one is never picked up.
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    allow:
+      - dependency-name: vnu-jar
+    commit-message:
+      prefix: "Bundled validator:"
