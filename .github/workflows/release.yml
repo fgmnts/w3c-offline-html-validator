@@ -1,0 +1,65 @@
+name: Release
+
+# Publishes to the VS Code Marketplace when a version tag such as v0.2.0 is
+# pushed to a commit on main. The Marketplace trusts this repository, this
+# workflow file and this environment (Trusted Publishing), so there is no token.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The tag matches package.json and is on main
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in package.json."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main."
+            exit 1
+          fi
+
+  build:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to the Marketplace
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vsix-*
+          path: packages
+          merge-multiple: true
+      - name: Publish all packages
+        run: |
+          ls -l packages
+          # Skipping duplicates makes it safe to rerun after a partial failure.
+          npx vsce publish --oidc --skip-duplicate --skip-license --packagePath packages/*.vsix

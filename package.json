@@ -2,7 +2,7 @@
   "name": "w3c-offline-html-validator",
   "displayName": "W3C Offline HTML Validator",
   "description": "Validate HTML, XHTML, CSS and SVG with the W3C Nu Html Checker (vnu), offline. Checks as you type, with an ignore list and quick fixes. No Java needed.",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "icon": "icon.png",
   "engines": {
     "vscode": "^1.93.0"

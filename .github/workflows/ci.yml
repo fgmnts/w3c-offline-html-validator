@@ -5,12 +5,14 @@ on:
   push:
     branches: [main, develop]
   workflow_dispatch:
+  # The release workflow builds with these same jobs.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:

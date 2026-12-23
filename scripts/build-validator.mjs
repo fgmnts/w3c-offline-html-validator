@@ -1,7 +1,7 @@
 // Fills validator/ with what a package ships: vnu.jar plus, unless --jar-only
 // is given, a trimmed Java runtime for the machine this script runs on.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,5 +57,12 @@ if (!process.argv.includes("--jar-only")) {
   rmSync(legal, { recursive: true, force: true });
   cpSync(`${legal}-copy`, legal, { recursive: true });
   rmSync(`${legal}-copy`, { recursive: true, force: true });
+  if (process.platform !== "win32") {
+    for (const program of ["bin/java", "bin/keytool", "lib/jspawnhelper"]) {
+      if (existsSync(path.join(runtime, program))) {
+        chmodSync(path.join(runtime, program), 0o755);
+      }
+    }
+  }
   execFileSync(path.join(runtime, "bin", `java${exe}`), ["-version"], { stdio: "inherit" });
 }

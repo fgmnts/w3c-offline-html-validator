@@ -36,6 +36,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- A bundled runtime that lost its executable bit on macOS or Linux is repaired when the extension starts it.
 - No more "Validator produced no output" popup when switching tabs, typing or saving during a validation.
 - Problems underline the whole element instead of one position after it.
 - Info messages are shown as info instead of as warnings, and problems are labelled "W3C".

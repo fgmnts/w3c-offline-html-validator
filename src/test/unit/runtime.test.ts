@@ -36,3 +36,8 @@ test("without a bundled runtime, falls back to JAVA_HOME and then the PATH", () 
   assert.equal(resolveRuntime(extension, "", undefined, { JAVA_HOME: home }).java, path.join(home, "bin", `java${exe}`));
   assert.equal(resolveRuntime(extension, "", undefined, {}).java, "java");
 });
+
+test("repairs a bundled runtime that is not executable", { skip: process.platform === "win32" }, () => {
+  const { java } = resolveRuntime(folderWithJava("validator", "runtime"), "");
+  assert.equal(fs.statSync(java).mode & 0o777, 0o755);
+});
