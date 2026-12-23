@@ -10,11 +10,17 @@
   "repository": "https://github.com/fgmnts/w3c-offline-html-validator",
   "publisher": "fgmnts",
   "categories": [
-    "Other"
+    "Linters"
+  ],
+  "keywords": [
+    "html",
+    "validator",
+    "w3c",
+    "nu html checker",
+    "offline"
   ],
   "activationEvents": [
-    "onLanguage:html",
-    "onSave"
+    "onLanguage:html"
   ],
   "main": "./out/extension.js",
   "contributes": {
