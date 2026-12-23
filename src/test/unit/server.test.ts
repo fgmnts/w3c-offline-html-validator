@@ -140,6 +140,24 @@ test("the server and a single run report the same", async () => {
   }
 });
 
+test("guesses the language of the same text the same way every time", async () => {
+  const engine = new Engine((reason) => assert.fail(reason));
+  // Two languages, so the guess is a close call.
+  const mixed = "<p>Dit is een korte tekst over fietsen in de stad.</p><p>This is a short text about riding bikes.</p><p>De winkel is open.</p>".repeat(20);
+  const item = request(page(mixed), { noLangDetect: false });
+  try {
+    const reports = await Promise.all([
+      ...Array.from({ length: 12 }, () => engine.check(runtime, "server", item)),
+      new Engine().check(runtime, "singleRun", item),
+    ]);
+    for (const { issues } of reports) {
+      assert.deepEqual(issues, reports[0].issues);
+    }
+  } finally {
+    engine.reset();
+  }
+});
+
 test("falls back to single runs when the server cannot start", async () => {
   const reasons: string[] = [];
   const engine = new Engine((reason) => reasons.push(reason));
