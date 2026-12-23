@@ -211,7 +211,8 @@ Contributions are welcome! Please follow these steps:
 6. **Release** (maintainers):
 
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
-   - Merge `develop` into `main`. The **Release** workflow then tests and builds everything again, publishes all packages to the Marketplace and tags the version. Without a new version it publishes nothing.
+   - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
+   - Merge that pull request with a merge commit. **This publishes the new version**: the **Release** workflow tests and builds everything again, publishes all packages to the Marketplace and tags the version. Without a new version it publishes nothing.
    - Once, beforehand: at [marketplace.visualstudio.com/manage](https://marketplace.visualstudio.com/manage), open the publisher, select **Trusted Publishing** and create a policy with repository owner `fgmnts`, repository `w3c-offline-html-validator`, workflow `release.yml` and environment `marketplace`.
 
 ---
