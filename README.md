@@ -234,7 +234,7 @@ Contributions are welcome! Please follow these steps:
    - **`npm run build:validator`**: puts `vnu.jar` and a Java runtime for your machine in `validator/`. Needed once, and after a `vnu-jar` update. Add `-- --jar-only` to use your own Java instead.
    - Press `F5` in VSCode to launch the extension in a new Extension Development Host window.
    - **`npm test`**: unit tests, then tests inside VS Code. **`npm run lint`** checks the code.
-   - **`npm run cp`**: creates a `.vsix` package for your machine.
+   - **`npm run cp`**: creates a `.vsix` package for your machine. **`node scripts/test-installed.mjs <file.vsix>`** installs it in a clean VS Code and runs the tests there.
 
    CI builds and tests a package for every platform on each pull request; they are under **Artifacts** on the CI run.
 
