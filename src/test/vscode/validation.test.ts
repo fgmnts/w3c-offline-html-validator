@@ -1,5 +1,7 @@
 import * as assert from "assert";
+import * as fs from "fs/promises";
 import * as vscode from "vscode";
+import { Api } from "../../extension";
 import { fixture, messagesFor, until, withSetting } from "./helpers";
 
 suite("Validation", () => {
@@ -37,6 +39,32 @@ suite("Validation", () => {
     await until("a problem", () => messagesFor(document.uri).some((message) => message.includes("“alt”")));
     await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), ' alt=""'));
     await until("the problem to go", () => !messagesFor(document.uri).some((message) => message.includes("“alt”")));
+  });
+
+  test("without checking while typing, badge and problems stay until the next save", async () => {
+    const uri = fixture("saved.html");
+    const { statusBarText } = vscode.extensions.getExtension<Api>("fgmnts.w3c-offline-html-validator")!.exports;
+    await fs.copyFile(fixture("errors.html").fsPath, uri.fsPath);
+    try {
+      await withSetting("validateOnType", false, async () => {
+        const document = await vscode.workspace.openTextDocument(uri);
+        const editor = await vscode.window.showTextDocument(document);
+        await until("the badge", () => statusBarText() === "W3C: 1 error, 1 warning");
+
+        await editor.edit((edit) => edit.replace(document.lineAt(5).range, ""));
+        // Longer than the pause after which checking while typing would start.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        assert.strictEqual(statusBarText(), "W3C: 1 error, 1 warning");
+        assert.strictEqual(messagesFor(uri).length, 2);
+
+        await document.save();
+        await until("the badge to follow", () => statusBarText() === "W3C: 1 warning");
+        assert.strictEqual(messagesFor(uri).length, 1);
+      });
+    } finally {
+      await vscode.commands.executeCommand("workbench.action.closeActiveEditor");
+      await fs.rm(uri.fsPath, { force: true });
+    }
   });
 
   test("works without the server", async () => {

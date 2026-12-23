@@ -11,7 +11,12 @@ import { Validator, filterFileUri } from "./validator";
 
 const ENABLED_KEY = "offlineW3C.isValidationEnabled";
 
-export async function activate(context: vscode.ExtensionContext): Promise<void> {
+/** What the extension shares, for its own tests. */
+export interface Api {
+  statusBarText(): string;
+}
+
+export async function activate(context: vscode.ExtensionContext): Promise<Api> {
   const store = new ValidatorStore(context.extensionPath, vscode.Uri.joinPath(context.globalStorageUri, "vnu").fsPath);
   store.cleanUp();
   const validator = new Validator(context.extensionPath, store);
@@ -44,8 +49,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const refreshStatusBar = () => {
     const document = vscode.window.activeTextEditor?.document;
     if (document && isSupported(document)) {
-      const state = isLive(document) ? validator.lastStateOf(document) : validator.stateOf(document);
-      statusBar.update(isEnabled(), state);
+      // Stays until the next check, just like the problems in the editor.
+      statusBar.update(isEnabled(), validator.lastStateOf(document));
     } else {
       statusBar.hide();
     }
@@ -120,13 +125,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
       validateIfNew(editor?.document);
     }),
     vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-      if (contentChanges.length && isEnabled() && isSupported(document)) {
-        if (isLive(document)) {
-          validator.validateSoon(document);
-        } else {
-          validator.cancel(document);
-          refreshStatusBar();
-        }
+      if (contentChanges.length && isEnabled() && isSupported(document) && isLive(document)) {
+        validator.validateSoon(document);
       }
     }),
     vscode.workspace.onDidCloseTextDocument((document) => validator.close(document)),
@@ -136,4 +136,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   refreshStatusBar();
   validateIfNew(vscode.window.activeTextEditor?.document);
+  return { statusBarText: () => statusBar.text };
 }
