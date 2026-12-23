@@ -31,8 +31,14 @@ const FILES_AT_ONCE = 4;
 /** Validates documents and keeps the outcome per document. */
 export class Validator implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("w3c-html-validator");
-  private readonly engine = new Engine((reason) =>
-    log.error(`The validator server failed, so each check starts Java for now: ${reason}`)
+  private readonly engine = new Engine(
+    (reason) => log.error(`The validator server failed, so each check starts Java for now: ${reason}`),
+    () => readSettings().serverPort,
+    (port) => {
+      const wanted = readSettings().serverPort;
+      const note = wanted && wanted !== port ? ` (port ${wanted} is not available)` : "";
+      log.info(`The validator server is on http://127.0.0.1:${port}/${note}`);
+    }
   );
   private readonly runs = new Map<string, AbortController>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
@@ -59,6 +65,14 @@ export class Validator implements vscode.Disposable {
   /** The last known outcome, which may be from before the latest edits. */
   lastStateOf(document: vscode.TextDocument): State | undefined {
     return this.results.get(document.uri.toString())?.state;
+  }
+
+  /** Gets the server ready for the next check. Cheap when it is, so fine to call at every edit. */
+  warmUp(): void {
+    const { validationMode, javaPath } = readSettings();
+    if (validationMode === "server") {
+      void this.engine.warmUp(() => resolveRuntime(this.extensionPath, javaPath, this.store.current().jar));
+    }
   }
 
   /** Validates once typing pauses. */

@@ -9,6 +9,8 @@ export interface HostOptions {
   address: string;
   java: string;
   jar: string;
+  /** The port to use when it is free; 0 for any port. */
+  port: number;
   /** How long to keep running once no window is connected. */
   lingerMs: number;
 }
@@ -24,11 +26,12 @@ const PROTOCOL = 1;
 
 /**
  * Where windows find each other's server. Windows with the same Java and the
- * same jar get the same address; anything else gets a server of its own.
+ * same jar, and preferred port, get the same address; anything else gets a
+ * server of its own.
  */
-export function hostAddress(runtime: Runtime): string {
+export function hostAddress(runtime: Runtime, port = 0): string {
   const { mtimeMs, size } = fs.statSync(runtime.jar);
-  const key = [PROTOCOL, os.userInfo().username, runtime.java, runtime.jar, mtimeMs, size].join("\0");
+  const key = [PROTOCOL, os.userInfo().username, runtime.java, runtime.jar, mtimeMs, size, port].join("\0");
   const name = `w3c-validator-${createHash("sha256").update(key).digest("hex").slice(0, 16)}`;
   return process.platform === "win32"
     ? `\\\\.\\pipe\\${name}`

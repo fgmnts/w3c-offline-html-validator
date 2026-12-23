@@ -30,8 +30,14 @@ export function readSettings(scope?: vscode.ConfigurationScope) {
     noLangDetect: config.get("noLangDetect", true),
     enableDebugLogging: config.get("enableDebugLogging", false),
     javaPath: config.get("javaPath", ""),
+    serverPort: validPort(config.get("serverPort", 0)),
     validateOnOpen: config.get("validateOnOpen", true),
-    validateOnType: config.get("validateOnType", true),
+    validateOnType: config.get("validateOnType", false),
     validationMode: config.get<ValidationMode>("validationMode", "server"),
   };
+}
+
+/** VS Code warns about a wrong value in settings.json, but passes it on all the same. */
+function validPort(port: unknown): number {
+  return Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536 ? (port as number) : 0;
 }

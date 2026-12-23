@@ -3,15 +3,21 @@ import { filePatterns } from "./contentType";
 import { readSettings } from "./settings";
 import { Validator } from "./validator";
 
-/** Validates every file of a supported type in the workspace, with a progress notification. */
-export async function validateWorkspace(validator: Validator): Promise<void> {
+/** The files of a supported type in the workspace. */
+export async function findFiles(limit?: number): Promise<vscode.Uri[]> {
   const uris: vscode.Uri[] = [];
   for (const folder of vscode.workspace.workspaceFolders ?? []) {
     const settings = readSettings(folder);
     const include = new vscode.RelativePattern(folder, `**/*.{${filePatterns(settings).join(",")}}`);
     const exclude = settings.exclude.length ? `{${settings.exclude.join(",")}}` : undefined;
-    uris.push(...(await vscode.workspace.findFiles(include, exclude)));
+    uris.push(...(await vscode.workspace.findFiles(include, exclude, limit)));
   }
+  return uris;
+}
+
+/** Validates every file of a supported type in the workspace, with a progress notification. */
+export async function validateWorkspace(validator: Validator): Promise<void> {
+  const uris = await findFiles();
   if (!uris.length) {
     void vscode.window.showInformationMessage("W3C: No files to validate in this workspace.");
     return;

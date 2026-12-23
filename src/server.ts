@@ -14,6 +14,10 @@ const LINGER_MS = 30_000;
 const START_TIMEOUT_MS = 40_000;
 const CHECK_TIMEOUT_MS = 30_000;
 
+/** Makes Java load what most checks need. */
+const WARM_UP = `<!DOCTYPE html><html lang="en"><head><title>x</title><style>a { color: red }</style></head>
+<body><h1>x</h1><p foo="1"><a href="x">x</a></p><img src="x"><table><tr><td>x</table><svg><path d="M0 0"/></svg></body></html>`;
+
 interface Connection {
   address: string;
   port: Promise<number>;
@@ -27,8 +31,19 @@ export class SharedServer {
 
   constructor(
     private readonly idleMs = IDLE_MS,
-    private readonly lingerMs = LINGER_MS
+    private readonly lingerMs = LINGER_MS,
+    private readonly preferredPort: () => number = () => 0,
+    private readonly onReady: (port: number) => void = () => undefined
   ) {}
+
+  /** Starts the server ahead of the next check. When it runs already, this only keeps it running. */
+  async warmUp(runtime: () => Runtime, signal: AbortSignal): Promise<void> {
+    if (this.connection) {
+      this.restartIdle();
+    } else {
+      await this.check(runtime(), { text: WARM_UP, contentType: "text/html", noStream: true, noLangDetect: true, signal });
+    }
+  }
 
   /** Resolves with the checker's JSON output. */
   async check(runtime: Runtime, request: CheckRequest): Promise<string> {
@@ -46,10 +61,14 @@ export class SharedServer {
         return await post(await this.connect(runtime), request);
       }
     } finally {
-      clearTimeout(this.idle);
-      this.idle = setTimeout(() => this.disconnect(), this.idleMs);
-      this.idle.unref();
+      this.restartIdle();
     }
+  }
+
+  private restartIdle(): void {
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => this.disconnect(), this.idleMs);
+    this.idle.unref();
   }
 
   /** Lets go of the server; the next check connects again. */
@@ -60,15 +79,18 @@ export class SharedServer {
   }
 
   private connect(runtime: Runtime): Promise<number> {
-    const address = hostAddress(runtime);
+    const preferred = this.preferredPort();
+    const address = hostAddress(runtime, preferred);
     if (this.connection?.address !== address) {
       this.disconnect();
-      const connection = openConnection({ address, java: runtime.java, jar: runtime.jar, lingerMs: this.lingerMs }, () => {
+      const options = { address, java: runtime.java, jar: runtime.jar, port: preferred, lingerMs: this.lingerMs };
+      const connection = openConnection(options, () => {
         if (this.connection === connection) {
           this.connection = undefined;
         }
       });
       this.connection = connection;
+      connection.port.then(this.onReady, () => undefined);
     }
     return this.connection!.port;
   }

@@ -8,6 +8,10 @@ export class StatusBar implements vscode.Disposable {
     this.item.name = "W3C HTML Validator";
   }
 
+  get text(): string {
+    return this.item.text;
+  }
+
   hide(): void {
     this.item.hide();
   }

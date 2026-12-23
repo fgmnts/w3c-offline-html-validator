@@ -10,9 +10,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 - CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
 - Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
 - `enabled` setting. The status bar now switches validation for the current workspace only.
-- Validation while you type (`validateOnType`).
+- Validation while you type, off by default (`validateOnType`).
 - The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
 - Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
+- `serverPort` setting for the port of the validator server.
+- The validator starts when a window with files to validate opens, so the first check is fast too.
 - `exclude` setting for files that should not be validated.
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
@@ -23,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - The extension now has a license: GPL-3.0.
 - Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
+- The status bar keeps its count until the next check, instead of clearing it at the first edit.
 - The status bar item only shows for files that can be validated.
 - The text in the editor is validated, so unsaved and untitled documents work too.
 - The status bar shows errors, warnings and info messages together.
