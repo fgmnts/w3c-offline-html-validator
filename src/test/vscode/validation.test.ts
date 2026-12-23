@@ -1,21 +1,6 @@
 import * as assert from "assert";
-import * as path from "path";
 import * as vscode from "vscode";
-
-const fixtures = path.join(__dirname, "..", "..", "..", "test", "fixtures");
-
-async function until(what: string, check: () => boolean): Promise<void> {
-  for (let i = 0; i < 300; i++) {
-    if (check()) {
-      return;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  assert.fail(`Timed out waiting for ${what}`);
-}
-
-const fixture = (name: string) => vscode.Uri.file(path.join(fixtures, name));
-const messagesFor = (uri: vscode.Uri) => vscode.languages.getDiagnostics(uri).map((diagnostic) => diagnostic.message);
+import { fixture, messagesFor, until } from "./helpers";
 
 suite("Validation", () => {
   test("reports problems when an HTML file is opened", async () => {

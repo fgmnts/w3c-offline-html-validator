@@ -15,6 +15,7 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
   - [Automatic Validation on Save](#automatic-validation-on-save)
   - [Status Bar Integration](#status-bar-integration)
   - [Enabling/Disabling Validation](#enablingdisabling-validation)
+  - [Ignoring Messages](#ignoring-messages)
 - [Extension Settings](#extension-settings)
 - [Known Issues](#known-issues)
 - [Release Notes](#release-notes)
@@ -81,6 +82,36 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 - **Real-time Updates**:
   - Status bar updates immediately when you make changes to HTML files.
   - Validation state resets when code is modified, showing current status.
+
+### **Ignoring Messages**
+
+Put the cursor on a problem and open the quick fix menu (`Ctrl+.` / `Cmd+.`) to ignore it on that line, in the workspace or everywhere. You can also write the settings yourself:
+
+```jsonc
+"OfflineW3cHTMLValidator.ignore": [
+  "Section lacks heading",                    // any message that contains this
+  "/^Attribute “data[^”]*” not allowed/"      // a regular expression
+],
+"OfflineW3cHTMLValidator.ignorePresets": ["frameworkAttributes", "fragments"],
+"OfflineW3cHTMLValidator.severityOverrides": {
+  "Trailing slash on void elements": "hint"   // or error, warning, information, off
+},
+"OfflineW3cHTMLValidator.minimumSeverity": "warning",
+"OfflineW3cHTMLValidator.exclude": ["**/node_modules/**", "**/dist/**"]
+```
+
+Or put a comment in the document. The text after the keyword is optional and limits the comment to matching messages:
+
+```html
+<!-- w3c-ignore-next-line -->
+<!-- w3c-ignore-next-line Section lacks heading -->
+
+<!-- w3c-disable -->
+Nothing in here is reported.
+<!-- w3c-enable -->
+```
+
+To share a list with a CI job, set `filterFile` to a file in the format of the checker's `--filterfile`.
 
 ---
 

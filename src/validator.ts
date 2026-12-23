@@ -1,13 +1,18 @@
+import * as path from "path";
 import * as vscode from "vscode";
 import { runOnce } from "./cli";
+import { applyFilters } from "./filter";
 import { log } from "./log";
 import { resolveRuntime } from "./runtime";
 import { readSettings } from "./settings";
 import { Issue, Severity, parseReport } from "./vnu";
 
+/** Marks our diagnostics in the Problems pane. */
+export const DIAGNOSTIC_SOURCE = "W3C";
+
 export type State =
   | { kind: "running" }
-  | { kind: "done"; errors: number; warnings: number; infos: number }
+  | { kind: "done"; errors: number; warnings: number; infos: number; ignored: number }
   | { kind: "failed"; reason: string };
 
 const SEVERITIES: Record<Severity, vscode.DiagnosticSeverity> = {
@@ -54,11 +59,19 @@ export class Validator implements vscode.Disposable {
       if (run.signal.aborted) {
         return;
       }
-      const { issues } = parseReport(output, text);
-      log.debug(`${document.uri.fsPath}: ${issues.length} messages in ${Date.now() - started} ms`);
+      const report = parseReport(output, text);
+      const filterFile = await readFilterFile(document, settings.filterFile);
+      if (run.signal.aborted) {
+        return;
+      }
+      const { issues, ignored, invalidPatterns } = applyFilters(report.issues, text, settings, filterFile);
+      for (const pattern of invalidPatterns) {
+        log.error(`Not a valid regular expression: ${pattern}`);
+      }
+      log.debug(`${document.uri.fsPath}: ${issues.length} messages, ${ignored} ignored, in ${Date.now() - started} ms`);
       this.diagnostics.set(document.uri, issues.map(toDiagnostic));
       this.failureShown = false;
-      state = { kind: "done", ...countBySeverity(issues) };
+      state = { kind: "done", ...countBySeverity(issues), ignored };
     } catch (error) {
       // Replaced by a newer run, or the document was closed.
       if (run.signal.aborted) {
@@ -124,8 +137,32 @@ export class Validator implements vscode.Disposable {
 function toDiagnostic(issue: Issue): vscode.Diagnostic {
   const range = new vscode.Range(issue.startLine, issue.startColumn, issue.endLine, issue.endColumn);
   const diagnostic = new vscode.Diagnostic(range, issue.message, SEVERITIES[issue.severity]);
-  diagnostic.source = "W3C";
+  diagnostic.source = DIAGNOSTIC_SOURCE;
   return diagnostic;
+}
+
+/** The filter file's location, or undefined when none is set. */
+export function filterFileUri(document: vscode.TextDocument, filterFile: string): vscode.Uri | undefined {
+  if (!filterFile) {
+    return undefined;
+  }
+  const folder = vscode.workspace.getWorkspaceFolder(document.uri) ?? vscode.workspace.workspaceFolders?.[0];
+  return path.isAbsolute(filterFile) || !folder
+    ? vscode.Uri.file(filterFile)
+    : vscode.Uri.joinPath(folder.uri, filterFile);
+}
+
+async function readFilterFile(document: vscode.TextDocument, filterFile: string): Promise<string> {
+  const uri = filterFileUri(document, filterFile);
+  if (!uri) {
+    return "";
+  }
+  try {
+    return Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+  } catch {
+    log.error(`Cannot read the filter file ${uri.fsPath}`);
+    return "";
+  }
 }
 
 function countBySeverity(issues: Issue[]) {

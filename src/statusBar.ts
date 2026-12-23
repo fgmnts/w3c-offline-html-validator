@@ -34,6 +34,9 @@ export class StatusBar implements vscode.Disposable {
       ];
       this.item.text = found.length ? `W3C: ${found.join(", ")}` : "$(check) W3C";
       this.item.tooltip = found.length ? `W3C validation: ${found.join(", ")}` : "W3C validation: no problems found";
+      if (state.ignored) {
+        this.item.tooltip += ` (${state.ignored} ignored)`;
+      }
       if (state.errors) {
         background = "statusBarItem.errorBackground";
       } else if (state.warnings) {

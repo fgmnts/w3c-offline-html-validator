@@ -64,6 +64,78 @@
           "type": "boolean",
           "default": true,
           "description": "Validate HTML files when they are opened or when switching between documents."
+        },
+        "OfflineW3cHTMLValidator.ignore": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Messages to ignore. Plain text matches any message that contains it, for example `Section lacks heading`. Write `/…/` for a regular expression. User and workspace lists add up. The quick fix on a problem fills this in for you."
+        },
+        "OfflineW3cHTMLValidator.ignorePresets": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "frameworkAttributes",
+              "fragments"
+            ],
+            "enumDescriptions": [
+              "Attributes of Alpine, Vue, Angular, htmx and Livewire, such as @click, :class, x-data, v-if, *ngIf and hx-get.",
+              "Messages that only make sense for a complete page: missing doctype, title or lang attribute."
+            ]
+          },
+          "default": [],
+          "scope": "resource",
+          "markdownDescription": "Ready-made groups of messages to ignore."
+        },
+        "OfflineW3cHTMLValidator.severityOverrides": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "enum": [
+              "error",
+              "warning",
+              "information",
+              "hint",
+              "off"
+            ]
+          },
+          "default": {},
+          "scope": "resource",
+          "markdownDescription": "Changes the severity of messages. Keys are written like those in `ignore`, for example `\"Trailing slash on void elements\": \"hint\"`."
+        },
+        "OfflineW3cHTMLValidator.minimumSeverity": {
+          "type": "string",
+          "enum": [
+            "error",
+            "warning",
+            "information",
+            "hint"
+          ],
+          "default": "hint",
+          "scope": "resource",
+          "markdownDescription": "Hide messages below this severity."
+        },
+        "OfflineW3cHTMLValidator.filterFile": {
+          "type": "string",
+          "default": "",
+          "scope": "resource",
+          "markdownDescription": "File with messages to ignore, relative to the workspace folder. It has the format of the checker's own `--filterfile`, so a CI job can use the same file: one regular expression per line that matches the whole message, and `#` for comments."
+        },
+        "OfflineW3cHTMLValidator.exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "**/node_modules/**"
+          ],
+          "scope": "resource",
+          "markdownDescription": "Glob patterns of files not to validate."
         }
       }
     }

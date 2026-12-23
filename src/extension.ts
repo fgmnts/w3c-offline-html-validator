@@ -1,8 +1,9 @@
 import * as vscode from "vscode";
+import { registerIgnoreActions } from "./ignoreActions";
 import { createLog } from "./log";
-import { readSettings } from "./settings";
+import { SECTION, readSettings } from "./settings";
 import { StatusBar } from "./statusBar";
-import { Validator } from "./validator";
+import { Validator, filterFileUri } from "./validator";
 
 const ENABLED_KEY = "offlineW3C.isValidationEnabled";
 
@@ -12,7 +13,9 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(createLog(), validator, statusBar);
 
   const isEnabled = () => context.globalState.get(ENABLED_KEY, true);
-  const isSupported = (document: vscode.TextDocument) => document.languageId === "html";
+  const isSupported = (document: vscode.TextDocument) =>
+    document.languageId === "html" &&
+    !readSettings(document).exclude.some((pattern) => vscode.languages.match({ pattern }, document));
 
   const refreshStatusBar = () => {
     const document = vscode.window.activeTextEditor?.document;
@@ -36,17 +39,32 @@ export function activate(context: vscode.ExtensionContext): void {
     }
   };
 
+  /** Starts over, for when the outcome may differ without an edit. */
+  const revalidate = () => {
+    validator.clear();
+    new Set(vscode.window.visibleTextEditors.map((editor) => editor.document)).forEach((document) => void validate(document));
+  };
+
   context.subscriptions.push(
+    registerIgnoreActions(isSupported),
     validator.onDidChange(refreshStatusBar),
     vscode.commands.registerCommand("offlineW3C.toggleValidation", async () => {
       await context.globalState.update(ENABLED_KEY, !isEnabled());
-      validator.clear();
-      const document = vscode.window.activeTextEditor?.document;
-      if (document) {
+      revalidate();
+    }),
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration(SECTION)) {
+        revalidate();
+      }
+    }),
+    vscode.workspace.onDidSaveTextDocument((document) => {
+      const filterFile = filterFileUri(document, readSettings(document).filterFile);
+      if (filterFile?.toString() === document.uri.toString()) {
+        revalidate();
+      } else {
         void validate(document);
       }
     }),
-    vscode.workspace.onDidSaveTextDocument((document) => void validate(document)),
     vscode.window.onDidChangeActiveTextEditor((editor) => {
       refreshStatusBar();
       validateIfNew(editor?.document);
