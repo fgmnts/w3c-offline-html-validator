@@ -28,9 +28,7 @@ suite("Validation", () => {
   });
 
   test("finishes a file after switching to another one", async () => {
-    await vscode.commands.executeCommand("workbench.action.closeAllEditors");
-    const uri = fixture("errors.html");
-    await until("a clean start", () => vscode.languages.getDiagnostics(uri).length === 0);
+    const uri = fixture("switched.html");
     await vscode.window.showTextDocument(uri, { preview: false });
     await vscode.window.showTextDocument(fixture("valid.html"), { preview: false });
     await until("diagnostics", () => vscode.languages.getDiagnostics(uri).length > 0);
