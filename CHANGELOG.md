@@ -21,6 +21,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- The extension now has a license: GPL-3.0.
 - Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
 - The status bar item only shows for files that can be validated.
 - The text in the editor is validated, so unsaved and untitled documents work too.

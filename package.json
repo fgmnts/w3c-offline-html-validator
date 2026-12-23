@@ -9,6 +9,7 @@
   },
   "repository": "https://github.com/fgmnts/w3c-offline-html-validator",
   "publisher": "fgmnts",
+  "license": "GPL-3.0-only",
   "categories": [
     "Linters"
   ],
@@ -223,7 +224,7 @@
   "scripts": {
     "vscode:prepublish": "node -e \"fs.rmSync('out',{recursive:true,force:true})\" && npm run compile",
     "build:validator": "node scripts/build-validator.mjs",
-    "cp": "npm run build:validator && vsce package --skip-license",
+    "cp": "npm run build:validator && vsce package",
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src",

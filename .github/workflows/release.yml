@@ -62,4 +62,4 @@ jobs:
         run: |
           ls -l packages
           # Skipping duplicates makes it safe to rerun after a partial failure.
-          npx vsce publish --oidc --skip-duplicate --skip-license --packagePath packages/*.vsix
+          npx vsce publish --oidc --skip-duplicate --packagePath packages/*.vsix

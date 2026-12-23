@@ -82,7 +82,7 @@ jobs:
           file="w3c-offline-html-validator-$version-${{ matrix.target }}.vsix"
           target=(--target "${{ matrix.target }}")
           if [ "$UNIVERSAL" = true ]; then target=(); fi
-          npx vsce package --skip-license "${target[@]}" --out "$file"
+          npx vsce package "${target[@]}" --out "$file"
           echo "VSIX=$file" >> "$GITHUB_ENV"
       - name: Smoke test
         shell: bash

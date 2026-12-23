@@ -26,6 +26,11 @@ try {
   if (!existsSync(path.join(dir, "extension", "out", "extension.js"))) {
     throw new Error("out/extension.js is missing");
   }
+  for (const license of ["LICENSE.txt", "validator/LICENSE-vnu.txt"]) {
+    if (!existsSync(path.join(dir, "extension", license))) {
+      throw new Error(`${license} is missing`);
+    }
+  }
   const unwanted = readdirSync(path.join(dir, "extension")).filter((name) =>
     ["src", "node_modules", "scripts", "test", ".github"].includes(name)
   );

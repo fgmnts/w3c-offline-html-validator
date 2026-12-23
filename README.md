@@ -218,7 +218,14 @@ Contributions are welcome! Please follow these steps:
 
 ## **License**
 
-TODO
+Copyright (C) 2024-2026 fgmnts
+
+This extension is free software under the [GNU General Public License v3.0](https://github.com/fgmnts/w3c-offline-html-validator/blob/main/LICENSE). You may use, change and share it; if you distribute a changed version, you must share its source code under the same license. It comes without any warranty.
+
+The packages also contain these programs, each under its own license:
+
+- The [Nu Html Checker](https://github.com/validator/validator) (`vnu.jar`): MIT, see `validator/LICENSE-vnu.txt`.
+- A Java runtime from [Eclipse Temurin](https://adoptium.net/): GPL-2.0 with the Classpath Exception, see `validator/runtime/legal`.
 
 ---
 
