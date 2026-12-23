@@ -227,7 +227,19 @@
           "description": "Write details of every validation to the \"W3C HTML Validator\" output channel."
         }
       }
-    }
+    },
+    "colors": [
+      {
+        "id": "offlineW3C.passedForeground",
+        "description": "Status bar text when the W3C validator found no problems.",
+        "defaults": {
+          "dark": "#73C991",
+          "light": "#1E7A34",
+          "highContrast": "#73C991",
+          "highContrastLight": "#1E7A34"
+        }
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "node -e \"fs.rmSync('out',{recursive:true,force:true})\" && npm run compile",

@@ -14,6 +14,7 @@ const ENABLED_KEY = "offlineW3C.isValidationEnabled";
 /** What the extension shares, for its own tests. */
 export interface Api {
   statusBarText(): string;
+  statusBarPassed(): boolean;
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<Api> {
@@ -151,5 +152,5 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
   refreshStatusBar();
   validateIfNew(vscode.window.activeTextEditor?.document);
   void prepare();
-  return { statusBarText: () => statusBar.text };
+  return { statusBarText: () => statusBar.text, statusBarPassed: () => statusBar.passed };
 }

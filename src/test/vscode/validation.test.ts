@@ -67,6 +67,15 @@ suite("Validation", () => {
     }
   });
 
+  test("the badge is green only for a file without problems", async () => {
+    const { statusBarText, statusBarPassed } =
+      vscode.extensions.getExtension<Api>("fgmnts.w3c-offline-html-validator")!.exports;
+    await vscode.window.showTextDocument(fixture("valid.html"));
+    await until("the green badge", () => statusBarText() === "$(check) W3C" && statusBarPassed());
+    await vscode.window.showTextDocument(fixture("errors.html"));
+    await until("the red badge", () => statusBarText() === "W3C: 1 error, 1 warning" && !statusBarPassed());
+  });
+
   test("works without the server", async () => {
     await withSetting("validationMode", "singleRun", async () => {
       const uri = fixture("errors.html");

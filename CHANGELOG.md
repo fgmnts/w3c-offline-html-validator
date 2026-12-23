@@ -25,6 +25,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - The extension now has a license: GPL-3.0.
 - Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
+- The status bar turns green when a file has no problems.
 - The status bar keeps its count until the next check, instead of clearing it at the first edit.
 - The status bar item only shows for files that can be validated.
 - The text in the editor is validated, so unsaved and untitled documents work too.

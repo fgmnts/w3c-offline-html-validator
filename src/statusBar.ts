@@ -12,6 +12,11 @@ export class StatusBar implements vscode.Disposable {
     return this.item.text;
   }
 
+  /** Whether it shows the colour for a file without problems. */
+  get passed(): boolean {
+    return this.item.color !== undefined;
+  }
+
   hide(): void {
     this.item.hide();
   }
@@ -22,6 +27,7 @@ export class StatusBar implements vscode.Disposable {
     let summary = "Not validated yet";
     // VS Code supports only these two background colours.
     let background: string | undefined;
+    let passed = false;
     let command = "offlineW3C.toggleValidation";
     if (!enabled) {
       text = "$(circle-slash) W3C";
@@ -42,6 +48,7 @@ export class StatusBar implements vscode.Disposable {
       ].join(", ");
       text = found ? `W3C: ${found}` : "$(check) W3C";
       summary = `${found || "No problems found"}${state.ignored ? ` (${state.ignored} ignored)` : ""}`;
+      passed = !found;
       if (found) {
         command = "workbench.actions.view.problems";
       }
@@ -54,6 +61,8 @@ export class StatusBar implements vscode.Disposable {
     this.item.text = text;
     this.item.command = command;
     this.item.backgroundColor = background ? new vscode.ThemeColor(background) : undefined;
+    // There is no green background, so the text itself is green.
+    this.item.color = passed ? new vscode.ThemeColor("offlineW3C.passedForeground") : undefined;
     this.item.tooltip = tooltip(summary, enabled);
     this.item.show();
   }
