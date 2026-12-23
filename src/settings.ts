@@ -20,6 +20,7 @@ export function readSettings(scope?: vscode.ConfigurationScope) {
     minimumSeverity: config.get<Severity>("minimumSeverity", "hint"),
     filterFile: config.get("filterFile", ""),
     enabled: config.get("enabled", true),
+    autoUpdate: config.get("autoUpdate", true),
     languages: config.get<string[]>("languages", []),
     checkCss: config.get("checkCss", false),
     checkSvg: config.get("checkSvg", false),

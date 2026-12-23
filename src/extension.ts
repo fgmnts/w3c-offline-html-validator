@@ -1,18 +1,23 @@
 import * as vscode from "vscode";
+import { registerAutoUpdate } from "./autoUpdate";
 import { contentTypeOf } from "./contentType";
 import { registerIgnoreActions } from "./ignoreActions";
 import { createLog, log } from "./log";
 import { SECTION, readSettings } from "./settings";
 import { StatusBar } from "./statusBar";
+import { ValidatorStore } from "./updater";
 import { validateWorkspace } from "./validateWorkspace";
 import { Validator, filterFileUri } from "./validator";
 
 const ENABLED_KEY = "offlineW3C.isValidationEnabled";
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const validator = new Validator(context.extensionPath);
+  const store = new ValidatorStore(context.extensionPath, vscode.Uri.joinPath(context.globalStorageUri, "vnu").fsPath);
+  store.cleanUp();
+  const validator = new Validator(context.extensionPath, store);
   const statusBar = new StatusBar();
   context.subscriptions.push(createLog(), validator, statusBar);
+  log.info(`Using vnu ${store.current().version}`);
 
   // Until 0.1.2 the switch in the status bar was for all workspaces at once.
   if (context.globalState.get(ENABLED_KEY) === false) {
@@ -76,6 +81,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
 
   context.subscriptions.push(
     registerIgnoreActions(isSupported),
+    registerAutoUpdate(context, store, revalidate),
     validator.onDidChange(refreshStatusBar),
     vscode.commands.registerCommand("offlineW3C.toggleValidation", async () => {
       await context.workspaceState.update(ENABLED_KEY, !isEnabled());

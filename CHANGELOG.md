@@ -6,6 +6,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- The checker updates itself, 7 days after a new version is released (`autoUpdate`, and the command **Update Validator Now**).
 - CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
 - Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
 - `enabled` setting. The status bar now switches validation for the current workspace only.

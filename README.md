@@ -16,6 +16,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
   - [CSS, SVG and Templates](#css-svg-and-templates)
   - [Ignoring Messages](#ignoring-messages)
   - [Memory Use and Multiple Windows](#memory-use-and-multiple-windows)
+  - [Updates of the Checker](#updates-of-the-checker)
 - [Extension Settings](#extension-settings)
 - [Known Issues](#known-issues)
 - [Release Notes](#release-notes)
@@ -77,6 +78,7 @@ In the Command Palette, under **W3C**:
 - **Validate Current File**: also works while validation is off, and for excluded files.
 - **Validate Workspace**: every HTML and XHTML file, plus CSS and SVG when those are switched on. Skips what `exclude` matches.
 - **Turn Validation On or Off in This Workspace**: also in the status bar. Use the `enabled` setting to do this for all workspaces.
+- **Update Validator Now**
 - **Show Log**
 
 ### **CSS, SVG and Templates**
@@ -121,9 +123,13 @@ To share a list with a CI job, set `filterFile` to a file in the format of the c
 
 ### **Memory Use and Multiple Windows**
 
-By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check. It only listens on your own computer and never fetches anything from the network.
+By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check. It only listens on your own computer.
 
 On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. Checks run on open and on save, not while you type.
+
+### **Updates of the Checker**
+
+The HTML standard keeps changing, and the checker with it. Once a week the extension looks for a newer version on the npm registry (package `vnu-jar`) and installs it, but only a version that has been out for at least 7 days. The download is checked against its checksum and tried out before it is used; when anything is wrong or you are offline, the current version stays. This is the only network traffic of the extension. Turn it off with `OfflineW3cHTMLValidator.autoUpdate`.
 
 ---
 
@@ -149,6 +155,7 @@ All names start with `OfflineW3cHTMLValidator.`
 | `autoOpenProblems` | `false` | Open the Problems pane when a file has errors. This takes focus from the editor. |
 | `noStream` | `true` | Keep reading after a parse error that would stop the streaming parser (`--no-stream`). |
 | `noLangDetect` | `true` | Do not compare the `lang` attribute with the language of the text (`--no-langdetect`). |
+| `autoUpdate` | `true` | Install newer versions of the checker, 7 days after their release. |
 | `javaPath` | `""` | Java 17+ executable or `JAVA_HOME` folder to use instead of the bundled runtime. |
 | `enableDebugLogging` | `false` | Write details of every check to the log. |
 
