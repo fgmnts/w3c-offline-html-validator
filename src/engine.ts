@@ -10,6 +10,19 @@ const SERVER_RETRY_MS = 5 * 60_000;
 
 const LANGUAGE_GUESS = /^This document appears to be written in/;
 
+/** Evens out where the two modes word the same message differently, so ignore patterns work in both. */
+function readReport(output: string, { text, contentType }: CheckRequest): Report {
+  const report = parseReport(output, text);
+  if (contentType !== "text/html") {
+    for (const issue of report.issues) {
+      issue.message = issue.message
+        .replace(/(XHTML|SVG) element “/g, "element “")
+        .replace(contentType === "text/css" ? /^CSS: / : /$^/, "");
+    }
+  }
+  return report;
+}
+
 /** Checks documents, through the shared server or by starting Java for each check. */
 export class Engine {
   private readonly server = new SharedServer();
@@ -22,11 +35,7 @@ export class Engine {
       this.server.disconnect();
     } else if (Date.now() >= this.serverBrokenUntil) {
       try {
-        const report = parseReport(await this.server.check(runtime, request), request.text);
-        if (request.contentType !== "text/html") {
-          // Only the server says “XHTML element” here; ignore patterns must work in both modes.
-          report.issues.forEach((issue) => (issue.message = issue.message.replace(/(XHTML|SVG) element “/g, "element “")));
-        }
+        const report = readReport(await this.server.check(runtime, request), request);
         // The server always streams. Where that makes the parser give up, only a single run can read on.
         if (!(report.incomplete && request.noStream && request.contentType === "text/html")) {
           // It also always guesses the language.
@@ -42,7 +51,7 @@ export class Engine {
         this.onServerFailure(error instanceof Error ? error.message : String(error));
       }
     }
-    return parseReport(await runOnce(runtime, request), request.text);
+    return readReport(await runOnce(runtime, request), request);
   }
 
   /** Lets go of the server and forgives past failures. */

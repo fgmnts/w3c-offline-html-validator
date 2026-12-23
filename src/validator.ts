@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as vscode from "vscode";
-import { contentTypeOf } from "./contentType";
-import { Engine } from "./engine";
+import { ContentType, contentTypeOf } from "./contentType";
+import { Engine, ValidationMode } from "./engine";
 import { applyFilters } from "./filter";
 import { log } from "./log";
 import { resolveRuntime } from "./runtime";
@@ -25,6 +25,7 @@ const SEVERITIES: Record<Severity, vscode.DiagnosticSeverity> = {
 
 const TYPING_PAUSE_MS = 400;
 const SPINNER_DELAY_MS = 200;
+const FILES_AT_ONCE = 4;
 
 /** Validates documents and keeps the outcome per document. */
 export class Validator implements vscode.Disposable {
@@ -35,6 +36,8 @@ export class Validator implements vscode.Disposable {
   private readonly runs = new Map<string, AbortController>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly results = new Map<string, { version: number; state: State }>();
+  private batch = new AbortController();
+  private readonly keepAfterClose = new Set<string>();
   private readonly changed = new vscode.EventEmitter<void>();
   private failureShown = false;
 
@@ -63,54 +66,107 @@ export class Validator implements vscode.Disposable {
     );
   }
 
+  /** Checks a document as it is in the editor. */
   async validate(document: vscode.TextDocument): Promise<void> {
+    const contentType = contentTypeOf(document, readSettings(document));
+    if (!contentType) {
+      return;
+    }
     const key = document.uri.toString();
     this.cancel(document);
     const run = new AbortController();
     this.runs.set(key, run);
     const version = document.version;
-    const settings = readSettings(document);
     // Most checks are done before a spinner would be noticed.
     const spinner = setTimeout(() => this.setState(key, version, { kind: "running" }), SPINNER_DELAY_MS);
-
-    let state: State;
     try {
-      const text = document.getText();
-      const started = Date.now();
-      const runtime = resolveRuntime(this.extensionPath, settings.javaPath);
-      const report = await this.engine.check(runtime, settings.validationMode, {
-        ...settings,
-        text,
-        contentType: contentTypeOf(document.uri.path),
-        signal: run.signal,
-      });
-      const filterFile = await readFilterFile(document, settings.filterFile);
-      if (run.signal.aborted) {
-        return;
+      const state = await this.check(document.uri, document.getText(), contentType, run.signal);
+      if (state) {
+        this.setState(key, version, state);
       }
-      const { issues, ignored, invalidPatterns } = applyFilters(report.issues, text, settings, filterFile);
-      for (const pattern of invalidPatterns) {
-        log.error(`Not a valid regular expression: ${pattern}`);
-      }
-      log.debug(`${document.uri.fsPath}: ${issues.length} messages, ${ignored} ignored, in ${Date.now() - started} ms`);
-      this.diagnostics.set(document.uri, issues.map(toDiagnostic));
-      this.failureShown = false;
-      state = { kind: "done", ...countBySeverity(issues), ignored };
-    } catch (error) {
-      // Replaced by a newer run, or the document was closed.
-      if (run.signal.aborted) {
-        return;
-      }
-      const reason = error instanceof Error ? error.message : String(error);
-      this.reportFailure(document, reason);
-      state = { kind: "failed", reason };
     } finally {
       clearTimeout(spinner);
       if (this.runs.get(key) === run) {
         this.runs.delete(key);
       }
     }
-    this.setState(key, version, state);
+  }
+
+  /** Checks files that need not be open. Resolves with how many have problems. */
+  async validateFiles(
+    uris: vscode.Uri[],
+    cancelled: AbortSignal = new AbortController().signal,
+    onProgress: (done: number) => void = () => undefined
+  ): Promise<number> {
+    this.batch.abort();
+    this.batch = new AbortController();
+    const signal = AbortSignal.any([cancelled, this.batch.signal]);
+    const queue = [...uris];
+    let done = 0;
+    let withProblems = 0;
+    const work = async () => {
+      for (let uri = queue.shift(); uri && !signal.aborted; uri = queue.shift()) {
+        const key = uri.toString();
+        const open = vscode.workspace.textDocuments.find((document) => document.uri.toString() === key);
+        const text = open?.getText() ?? Buffer.from(await vscode.workspace.fs.readFile(uri)).toString("utf8");
+        const languageId = uri.path.endsWith(".css") ? "css" : "html";
+        const contentType = contentTypeOf({ languageId, fileName: uri.path }, readSettings(uri));
+        const state = contentType && (await this.check(uri, text, contentType, signal, "server"));
+        if (state?.kind === "failed") {
+          // The others would fail the same way.
+          queue.length = 0;
+        } else if (state) {
+          this.keepAfterClose.add(key);
+          if (open) {
+            this.setState(key, open.version, state);
+          }
+          withProblems += state.kind === "done" && state.errors + state.warnings + state.infos ? 1 : 0;
+        }
+        onProgress(++done);
+      }
+    };
+    await Promise.all(Array.from({ length: FILES_AT_ONCE }, work));
+    if (readSettings().validationMode === "singleRun") {
+      this.engine.reset();
+    }
+    return withProblems;
+  }
+
+  /** Checks a text and shows its problems. Resolves with nothing when cancelled. */
+  private async check(
+    uri: vscode.Uri,
+    text: string,
+    contentType: ContentType,
+    signal: AbortSignal,
+    mode?: ValidationMode
+  ): Promise<State | undefined> {
+    const settings = readSettings(uri);
+    try {
+      const started = Date.now();
+      const runtime = resolveRuntime(this.extensionPath, settings.javaPath);
+      const request = { ...settings, text, contentType, signal };
+      const report = await this.engine.check(runtime, mode ?? settings.validationMode, request);
+      const filterFile = await readFilterFile(uri, settings.filterFile);
+      if (signal.aborted) {
+        return undefined;
+      }
+      const { issues, ignored, invalidPatterns } = applyFilters(report.issues, text, settings, filterFile);
+      for (const pattern of invalidPatterns) {
+        log.error(`Not a valid regular expression: ${pattern}`);
+      }
+      log.debug(`${uri.fsPath}: ${issues.length} messages, ${ignored} ignored, in ${Date.now() - started} ms`);
+      this.diagnostics.set(uri, issues.map(toDiagnostic));
+      this.failureShown = false;
+      return { kind: "done", ...countBySeverity(issues), ignored };
+    } catch (error) {
+      // Replaced by a newer run, or the document was closed.
+      if (signal.aborted) {
+        return undefined;
+      }
+      const reason = error instanceof Error ? error.message : String(error);
+      this.reportFailure(uri, reason);
+      return { kind: "failed", reason };
+    }
   }
 
   /** Stops a running or planned check. Problems already shown stay until the next one. */
@@ -121,20 +177,36 @@ export class Validator implements vscode.Disposable {
     this.timers.delete(key);
   }
 
-  /** Forgets everything about a document. */
-  forget(document: vscode.TextDocument): void {
+  /** For a closed document. Problems found by validating the workspace stay. */
+  close(document: vscode.TextDocument): void {
     this.cancel(document);
     this.results.delete(document.uri.toString());
-    this.diagnostics.delete(document.uri);
+    if (!this.keepAfterClose.has(document.uri.toString())) {
+      this.diagnostics.delete(document.uri);
+    }
   }
 
-  /** Forgets every document. */
-  clear(): void {
+  /** For files that are gone, or folders of them. */
+  remove(uris: readonly vscode.Uri[]): void {
+    const gone = uris.map(String);
+    this.diagnostics.forEach((uri) => {
+      if (gone.some((path) => uri.toString() === path || uri.toString().startsWith(`${path}/`))) {
+        this.diagnostics.delete(uri);
+        this.keepAfterClose.delete(uri.toString());
+      }
+    });
+  }
+
+  /** Forgets every document. Returns the files that validating the workspace had covered. */
+  clear(): vscode.Uri[] {
+    const covered = [...this.keepAfterClose].map((key) => vscode.Uri.parse(key, true));
     this.stopAll();
     this.engine.reset();
     this.results.clear();
+    this.keepAfterClose.clear();
     this.diagnostics.clear();
     this.changed.fire();
+    return covered;
   }
 
   dispose(): void {
@@ -146,6 +218,7 @@ export class Validator implements vscode.Disposable {
 
   private stopAll(): void {
     this.runs.forEach((run) => run.abort());
+    this.batch.abort();
     this.timers.forEach((timer) => clearTimeout(timer));
     this.timers.clear();
   }
@@ -156,8 +229,8 @@ export class Validator implements vscode.Disposable {
   }
 
   /** Shows one popup until validation works again; the rest goes to the log. */
-  private reportFailure(document: vscode.TextDocument, reason: string): void {
-    log.error(`${document.uri.fsPath}: ${reason}`);
+  private reportFailure(uri: vscode.Uri, reason: string): void {
+    log.error(`${uri.fsPath}: ${reason}`);
     if (this.failureShown) {
       return;
     }
@@ -178,18 +251,18 @@ function toDiagnostic(issue: Issue): vscode.Diagnostic {
 }
 
 /** The filter file's location, or undefined when none is set. */
-export function filterFileUri(document: vscode.TextDocument, filterFile: string): vscode.Uri | undefined {
+export function filterFileUri(documentUri: vscode.Uri, filterFile: string): vscode.Uri | undefined {
   if (!filterFile) {
     return undefined;
   }
-  const folder = vscode.workspace.getWorkspaceFolder(document.uri) ?? vscode.workspace.workspaceFolders?.[0];
+  const folder = vscode.workspace.getWorkspaceFolder(documentUri) ?? vscode.workspace.workspaceFolders?.[0];
   return path.isAbsolute(filterFile) || !folder
     ? vscode.Uri.file(filterFile)
     : vscode.Uri.joinPath(folder.uri, filterFile);
 }
 
-async function readFilterFile(document: vscode.TextDocument, filterFile: string): Promise<string> {
-  const uri = filterFileUri(document, filterFile);
+async function readFilterFile(documentUri: vscode.Uri, filterFile: string): Promise<string> {
+  const uri = filterFileUri(documentUri, filterFile);
   if (!uri) {
     return "";
   }

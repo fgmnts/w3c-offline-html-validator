@@ -25,10 +25,16 @@ export async function runOnce(runtime: Runtime, request: CheckRequest): Promise<
     ...(request.noStream ? ["--no-stream"] : []),
     ...(request.noLangDetect ? ["--no-langdetect"] : []),
   ];
-  if (request.contentType === "text/html") {
-    return runJava(runtime, [...args, "-"], request.signal, request.text);
+  const stdinArgs: Partial<Record<ContentType, string[]>> = {
+    "text/html": ["-"],
+    "text/css": ["--css", "-"],
+    "image/svg+xml": ["--svg", "-"],
+  };
+  const fromStdin = stdinArgs[request.contentType];
+  if (fromStdin) {
+    return runJava(runtime, [...args, ...fromStdin], request.signal, request.text);
   }
-  // From stdin the checker reads everything as HTML; for XHTML it goes by the file extension.
+  // The checker only reads XHTML as such when the file extension says so.
   const folder = await mkdtemp(path.join(tmpdir(), "w3c-validator-"));
   try {
     const file = path.join(folder, "document.xhtml");

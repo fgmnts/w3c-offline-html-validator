@@ -1,20 +1,33 @@
 import * as vscode from "vscode";
+import { contentTypeOf } from "./contentType";
 import { registerIgnoreActions } from "./ignoreActions";
-import { createLog } from "./log";
+import { createLog, log } from "./log";
 import { SECTION, readSettings } from "./settings";
 import { StatusBar } from "./statusBar";
+import { validateWorkspace } from "./validateWorkspace";
 import { Validator, filterFileUri } from "./validator";
 
 const ENABLED_KEY = "offlineW3C.isValidationEnabled";
 
-export function activate(context: vscode.ExtensionContext): void {
+export async function activate(context: vscode.ExtensionContext): Promise<void> {
   const validator = new Validator(context.extensionPath);
   const statusBar = new StatusBar();
   context.subscriptions.push(createLog(), validator, statusBar);
 
-  const isEnabled = () => context.globalState.get(ENABLED_KEY, true);
+  // Until 0.1.2 the switch in the status bar was for all workspaces at once.
+  if (context.globalState.get(ENABLED_KEY) === false) {
+    await vscode.workspace.getConfiguration(SECTION).update("enabled", false, vscode.ConfigurationTarget.Global);
+  }
+  await context.globalState.update(ENABLED_KEY, undefined);
+
+  /** The switch in the status bar wins from the setting, in this workspace only. */
+  const isEnabled = () => context.workspaceState.get<boolean>(ENABLED_KEY) ?? readSettings().enabled;
+
+  const isKnownType = (document: vscode.TextDocument) =>
+    contentTypeOf(document, readSettings(document)) !== undefined;
+
   const isSupported = (document: vscode.TextDocument) =>
-    document.languageId === "html" &&
+    isKnownType(document) &&
     !readSettings(document).exclude.some((pattern) => vscode.languages.match({ pattern }, document));
 
   /** Starting Java after every pause in typing would be too heavy, so this needs the server. */
@@ -25,8 +38,12 @@ export function activate(context: vscode.ExtensionContext): void {
 
   const refreshStatusBar = () => {
     const document = vscode.window.activeTextEditor?.document;
-    const state = document && (isLive(document) ? validator.lastStateOf(document) : validator.stateOf(document));
-    statusBar.update(isEnabled(), state);
+    if (document && isSupported(document)) {
+      const state = isLive(document) ? validator.lastStateOf(document) : validator.stateOf(document);
+      statusBar.update(isEnabled(), state);
+    } else {
+      statusBar.hide();
+    }
   };
 
   const validate = async (document: vscode.TextDocument) => {
@@ -48,24 +65,44 @@ export function activate(context: vscode.ExtensionContext): void {
 
   /** Starts over, for when the outcome may differ without an edit. */
   const revalidate = () => {
-    validator.clear();
-    new Set(vscode.window.visibleTextEditors.map((editor) => editor.document)).forEach((document) => void validate(document));
+    const covered = validator.clear();
+    if (isEnabled()) {
+      void validator.validateFiles(covered);
+    }
+    new Set(vscode.window.visibleTextEditors.map((editor) => editor.document)).forEach(
+      (document) => void validate(document)
+    );
   };
 
   context.subscriptions.push(
     registerIgnoreActions(isSupported),
     validator.onDidChange(refreshStatusBar),
     vscode.commands.registerCommand("offlineW3C.toggleValidation", async () => {
-      await context.globalState.update(ENABLED_KEY, !isEnabled());
+      await context.workspaceState.update(ENABLED_KEY, !isEnabled());
       revalidate();
     }),
-    vscode.workspace.onDidChangeConfiguration((event) => {
+    vscode.commands.registerCommand("offlineW3C.validateFile", async () => {
+      const document = vscode.window.activeTextEditor?.document;
+      if (document && isKnownType(document)) {
+        await validator.validate(document);
+      } else {
+        void vscode.window.showInformationMessage(
+          "W3C: This type of file is not validated. See the settings languages, checkCss and checkSvg."
+        );
+      }
+    }),
+    vscode.commands.registerCommand("offlineW3C.validateWorkspace", () => validateWorkspace(validator)),
+    vscode.commands.registerCommand("offlineW3C.showLog", () => log.show()),
+    vscode.workspace.onDidChangeConfiguration(async (event) => {
+      if (event.affectsConfiguration(`${SECTION}.enabled`)) {
+        await context.workspaceState.update(ENABLED_KEY, undefined);
+      }
       if (event.affectsConfiguration(SECTION)) {
         revalidate();
       }
     }),
     vscode.workspace.onDidSaveTextDocument((document) => {
-      const filterFile = filterFileUri(document, readSettings(document).filterFile);
+      const filterFile = filterFileUri(document.uri, readSettings(document).filterFile);
       if (filterFile?.toString() === document.uri.toString()) {
         revalidate();
       } else {
@@ -86,7 +123,9 @@ export function activate(context: vscode.ExtensionContext): void {
         }
       }
     }),
-    vscode.workspace.onDidCloseTextDocument((document) => validator.forget(document))
+    vscode.workspace.onDidCloseTextDocument((document) => validator.close(document)),
+    vscode.workspace.onDidDeleteFiles(({ files }) => validator.remove(files)),
+    vscode.workspace.onDidRenameFiles(({ files }) => validator.remove(files.map(({ oldUri }) => oldUri)))
   );
 
   refreshStatusBar();

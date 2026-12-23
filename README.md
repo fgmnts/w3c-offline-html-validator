@@ -1,6 +1,6 @@
 # **W3C Offline HTML Validator**
 
-A Visual Studio Code extension that provides offline HTML validation using W3C standards. This extension integrates the W3C Nu HTML Checker directly into VSCode, allowing you to validate your HTML files without an internet connection. All necessary binaries are included in the package, ensuring seamless setup and operation.
+Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Html Checker** (`vnu`), the engine behind [validator.w3.org/nu](https://validator.w3.org/nu/). It runs on your own computer: your files are never sent anywhere, and you do not need Java or an internet connection.
 
 ![Icon](https://github.com/fgmnts/w3c-offline-html-validator/raw/main/icon.png)
 
@@ -12,9 +12,8 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
-  - [Automatic Validation on Save](#automatic-validation-on-save)
-  - [Status Bar Integration](#status-bar-integration)
-  - [Enabling/Disabling Validation](#enablingdisabling-validation)
+  - [Commands](#commands)
+  - [CSS, SVG and Templates](#css-svg-and-templates)
   - [Ignoring Messages](#ignoring-messages)
   - [Memory Use and Multiple Windows](#memory-use-and-multiple-windows)
 - [Extension Settings](#extension-settings)
@@ -27,22 +26,22 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 
 ## **Features**
 
-- **Offline HTML Validation**: Validate your HTML files using W3C standards without needing an internet connection.
-- **Validation while you type**: results follow a moment after you pause, saved or not. Also on save and on open.
-- **Real-time Validation State**: Status bar updates immediately when code changes, showing current validation state.
-- **Status Bar Integration**:
-  - **W3C Branded Status Bar**: Displays "W3C" with clickable functionality to toggle validation.
-  - **Error and Warning Indicators**:
-    - **Red background**: errors found. **Yellow background**: warnings found, or validation failed.
-    - **`W3C`** not checked yet, **spinner** validating, **check mark** no problems, **crossed circle** turned off.
-    - Otherwise the counts, such as `W3C: 2 errors, 1 warning`.
-- **Error and Warning Diagnostics**:
-  - Validation errors and warnings are displayed in the **Problems** pane.
-  - Errors and warnings are highlighted directly in the editor for easy identification.
-- **Cross-Platform Support**: Works on Windows, macOS, and Linux with included binaries.
-- **Persistent Settings**:
-  - Validation state (enabled/disabled) is saved between sessions.
-  - Configuration options are available for advanced users to customize the extension behavior.
+- **Checks as you type**, saved or not, and on open and save. A check takes milliseconds.
+- **Problems in the editor and the Problems pane**, underlining the whole element.
+- **Ignore list**: hide messages by text, regular expression or preset, with a quick fix or with a comment in the document. Or change their severity.
+- **Whole workspace**: validate every file with one command.
+- **File types**:
+
+  | Type | Validated |
+  | --- | --- |
+  | HTML (`.html`, `.htm`), including the CSS and SVG inside | always |
+  | XHTML (`.xhtml`, `.xht`) | always |
+  | CSS (`.css`) | with `checkCss` |
+  | SVG (`.svg`) | with `checkSvg` |
+  | PHP, Twig, Vue, Nunjucks and other templates | with `languages` |
+
+- **Status bar**: shows the number of problems in the current file. Click it to open the Problems pane; hover for more actions.
+- **Native on every platform**: Windows, Linux (x64 and arm64) and macOS (Apple Silicon and Intel).
 
 ---
 
@@ -69,20 +68,26 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 
 ## **Usage**
 
-### **Automatic Validation on Save**
+Open an HTML file; validation starts by itself.
 
-- The extension automatically validates any HTML file when you save it.
-- If there are validation errors or warnings, they will appear in the **Problems** pane and be highlighted in the editor.
+### **Commands**
 
-### **Enabling/Disabling Validation**
+In the Command Palette, under **W3C**:
 
-- **Toggle Validation**:
-  - Click the **"W3C"** status bar item to enable or disable validation.
-- **Persistent Setting**:
-  - The validation state is saved globally and persists across sessions.
-- **Real-time Updates**:
-  - Status bar updates immediately when you make changes to HTML files.
-  - Validation state resets when code is modified, showing current status.
+- **Validate Current File**: also works while validation is off, and for excluded files.
+- **Validate Workspace**: every HTML and XHTML file, plus CSS and SVG when those are switched on. Skips what `exclude` matches.
+- **Turn Validation On or Off in This Workspace**: also in the status bar. Use the `enabled` setting to do this for all workspaces.
+- **Show Log**
+
+### **CSS, SVG and Templates**
+
+```jsonc
+"OfflineW3cHTMLValidator.checkCss": true,
+"OfflineW3cHTMLValidator.checkSvg": true,
+"OfflineW3cHTMLValidator.languages": ["php", "twig"]
+```
+
+The checker does not know template syntax. For partials and templates, the `fragments` and `frameworkAttributes` presets below remove most of the noise.
 
 ### **Ignoring Messages**
 
@@ -124,58 +129,36 @@ On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` t
 
 ## **Extension Settings**
 
-The extension contributes the following settings:
+All names start with `OfflineW3cHTMLValidator.`
 
-1. **`OfflineW3cHTMLValidator.autoOpenProblems`**:
-
-   - **Type**: `boolean`
-   - **Default**: `false`
-   - **Description**: Automatically open the Problems pane when validation errors are detected. **Note**: This will take focus away from the editor.
-
-2. **`OfflineW3cHTMLValidator.noStream`**:
-
-   - **Type**: `boolean`
-   - **Default**: `true`
-   - **Description**: VNU option: Forces all documents to be parsed in buffered mode instead of streaming mode (causes some parse errors to be treated as non-fatal document errors instead of as fatal document errors).
-
-3. **`OfflineW3cHTMLValidator.noLangDetect`**:
-   - **Type**: `boolean`
-   - **Default**: `true`
-   - **Description**: VNU option: Disables language detection, so that documents are not checked for missing or mislabeled html[lang] attributes.
-
-4. **`OfflineW3cHTMLValidator.enableDebugLogging`**:
-   - **Type**: `boolean`
-   - **Default**: `false`
-   - **Description**: Write details of every validation to the "W3C HTML Validator" output channel.
-
-5. **`OfflineW3cHTMLValidator.javaPath`**:
-   - **Type**: `string`
-   - **Default**: empty
-   - **Description**: Path to a Java 17+ executable or `JAVA_HOME` folder, used instead of the bundled runtime.
-
-6. **`OfflineW3cHTMLValidator.validateOnOpen`**:
-   - **Type**: `boolean`
-   - **Default**: `true`
-   - **Description**: Validate HTML files when they are opened or when switching between documents.
-
-7. **`OfflineW3cHTMLValidator.validationMode`**:
-   - **Type**: `server` or `singleRun`
-   - **Default**: `server`
-   - **Description**: Keep the validator running and share it between windows, or start it for each check to save memory.
-
-8. **`OfflineW3cHTMLValidator.validateOnType`**:
-   - **Type**: `boolean`
-   - **Default**: `true`
-   - **Description**: Validate while you type. Only in `server` mode.
+| Setting | Default | Description |
+| --- | --- | --- |
+| `enabled` | `true` | Validate files automatically. |
+| `validateOnOpen` | `true` | Validate when a file is opened or switched to. |
+| `validateOnType` | `true` | Validate while you type. Only in `server` mode. |
+| `validationMode` | `"server"` | `server` keeps the validator running and shares it between windows; `singleRun` starts it for each check. |
+| `languages` | `[]` | More language identifiers to validate as HTML. |
+| `checkCss` | `false` | Validate CSS files. |
+| `checkSvg` | `false` | Validate SVG files. |
+| `exclude` | `["**/node_modules/**"]` | Glob patterns of files not to validate. |
+| `ignore` | `[]` | Messages to ignore: text, or `/…/` for a regular expression. |
+| `ignorePresets` | `[]` | `frameworkAttributes` (Alpine, Vue, Angular, htmx, Livewire) and `fragments` (partials). |
+| `severityOverrides` | `{}` | Changes the severity of messages. |
+| `minimumSeverity` | `"hint"` | Hides messages below this severity. |
+| `filterFile` | `""` | File with messages to ignore, in the format of the checker's `--filterfile`. |
+| `autoOpenProblems` | `false` | Open the Problems pane when a file has errors. This takes focus from the editor. |
+| `noStream` | `true` | Keep reading after a parse error that would stop the streaming parser (`--no-stream`). |
+| `noLangDetect` | `true` | Do not compare the `lang` attribute with the language of the text (`--no-langdetect`). |
+| `javaPath` | `""` | Java 17+ executable or `JAVA_HOME` folder to use instead of the bundled runtime. |
+| `enableDebugLogging` | `false` | Write details of every check to the log. |
 
 ---
 
 ## **Known Issues**
 
-- **Auto-Dismiss Pop-up Messages**:
-  - The extension uses status bar messages instead of pop-up notifications to inform about validation results due to limitations in programmatically dismissing pop-ups.
-- **Focus Management**:
-  - The `autoOpenProblems` setting will take focus away from the editor when automatically opening the Problems pane. This is a VS Code limitation and cannot be avoided.
+- `autoOpenProblems` takes focus from the editor; VS Code offers no other way to open the Problems pane.
+- **Validate Workspace** does not cover the extra `languages`.
+
 ---
 
 ## **Release Notes**

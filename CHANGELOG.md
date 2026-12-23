@@ -6,6 +6,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
+- Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
+- `enabled` setting. The status bar now switches validation for the current workspace only.
 - Validation while you type (`validateOnType`).
 - The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
 - Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
@@ -17,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
+- The status bar item only shows for files that can be validated.
 - The text in the editor is validated, so unsaved and untitled documents work too.
 - The status bar shows errors, warnings and info messages together.
 - The bundled validator goes from version 20.6.30 (2020) to 26.12.12.

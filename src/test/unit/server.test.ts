@@ -85,6 +85,8 @@ test("the server and a single run report the same", async () => {
     request('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><p foo="1">a</p></body></html>', {
       contentType: "application/xhtml+xml",
     }),
+    request("body { colr: red }\n.a { width: 10xx; }\n", { contentType: "text/css" }),
+    request('<svg xmlns="http://www.w3.org/2000/svg"><rect foo="1" width="1" height="1"/></svg>', { contentType: "image/svg+xml" }),
   ];
   try {
     await Promise.all(

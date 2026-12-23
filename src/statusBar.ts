@@ -6,36 +6,40 @@ export class StatusBar implements vscode.Disposable {
 
   constructor() {
     this.item.name = "W3C HTML Validator";
-    this.item.command = "offlineW3C.toggleValidation";
+  }
+
+  hide(): void {
+    this.item.hide();
   }
 
   /** Shows the state of the active document; undefined means not checked yet. */
   update(enabled: boolean, state: State | undefined): void {
+    let text = "W3C";
+    let summary = "Not validated yet";
     // VS Code supports only these two background colours.
     let background: string | undefined;
+    let command = "offlineW3C.toggleValidation";
     if (!enabled) {
-      this.item.text = "$(circle-slash) W3C";
-      this.item.tooltip = "W3C HTML validation is off. Click to turn it on.";
-    } else if (!state) {
-      this.item.text = "W3C";
-      this.item.tooltip = "Not validated yet. Click to turn W3C HTML validation off.";
-    } else if (state.kind === "running") {
-      this.item.text = "$(loading~spin) W3C";
-      this.item.tooltip = "Validating…";
-    } else if (state.kind === "failed") {
-      this.item.text = "$(warning) W3C: failed";
-      this.item.tooltip = state.reason;
+      text = "$(circle-slash) W3C";
+      summary = "Validation is off in this workspace";
+    } else if (state?.kind === "running") {
+      text = "$(loading~spin) W3C";
+      summary = "Validating…";
+    } else if (state?.kind === "failed") {
+      text = "$(warning) W3C: failed";
+      summary = state.reason;
       background = "statusBarItem.warningBackground";
-    } else {
+      command = "offlineW3C.showLog";
+    } else if (state) {
       const found = [
         ...count(state.errors, "error"),
         ...count(state.warnings, "warning"),
         ...count(state.infos, "info", "info"),
-      ];
-      this.item.text = found.length ? `W3C: ${found.join(", ")}` : "$(check) W3C";
-      this.item.tooltip = found.length ? `W3C validation: ${found.join(", ")}` : "W3C validation: no problems found";
-      if (state.ignored) {
-        this.item.tooltip += ` (${state.ignored} ignored)`;
+      ].join(", ");
+      text = found ? `W3C: ${found}` : "$(check) W3C";
+      summary = `${found || "No problems found"}${state.ignored ? ` (${state.ignored} ignored)` : ""}`;
+      if (found) {
+        command = "workbench.actions.view.problems";
       }
       if (state.errors) {
         background = "statusBarItem.errorBackground";
@@ -43,13 +47,30 @@ export class StatusBar implements vscode.Disposable {
         background = "statusBarItem.warningBackground";
       }
     }
+    this.item.text = text;
+    this.item.command = command;
     this.item.backgroundColor = background ? new vscode.ThemeColor(background) : undefined;
+    this.item.tooltip = tooltip(summary, enabled);
     this.item.show();
   }
 
   dispose(): void {
     this.item.dispose();
   }
+}
+
+function tooltip(summary: string, enabled: boolean): vscode.MarkdownString {
+  const text = new vscode.MarkdownString("**W3C HTML Validator**\n\n");
+  text.appendText(summary);
+  text.appendMarkdown(
+    "\n\n[Validate now](command:offlineW3C.validateFile)" +
+      ` · [Turn ${enabled ? "off" : "on"}](command:offlineW3C.toggleValidation)` +
+      " · [Show log](command:offlineW3C.showLog)"
+  );
+  text.isTrusted = {
+    enabledCommands: ["offlineW3C.validateFile", "offlineW3C.toggleValidation", "offlineW3C.showLog"],
+  };
+  return text;
 }
 
 function count(amount: number, one: string, many = `${one}s`): string[] {
