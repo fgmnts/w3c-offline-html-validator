@@ -27,7 +27,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
 
 ## **Features**
 
-- **Checks as you type**, saved or not, and on open and save. A check takes milliseconds.
+- **Checks on open and on save**, in milliseconds. Set `validateOnType` to check while you type as well.
 - **Problems in the editor and the Problems pane**, underlining the whole element.
 - **Ignore list**: hide messages by text, regular expression or preset, with a quick fix or with a comment in the document. Or change their severity.
 - **Whole workspace**: validate every file with one command.
@@ -125,7 +125,7 @@ To share a list with a CI job, set `filterFile` to a file in the format of the c
 
 By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check. It only listens on your own computer.
 
-On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. Checks run on open and on save, not while you type.
+On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. `validateOnType` has no effect then.
 
 ### **Updates of the Checker**
 
@@ -141,7 +141,7 @@ All names start with `OfflineW3cHTMLValidator.`
 | --- | --- | --- |
 | `enabled` | `true` | Validate files automatically. |
 | `validateOnOpen` | `true` | Validate when a file is opened or switched to. |
-| `validateOnType` | `true` | Validate while you type. Only in `server` mode. |
+| `validateOnType` | `false` | Also validate while you type. Only in `server` mode. |
 | `validationMode` | `"server"` | `server` keeps the validator running and shares it between windows; `singleRun` starts it for each check. |
 | `languages` | `[]` | More language identifiers to validate as HTML. |
 | `checkCss` | `false` | Validate CSS files. |

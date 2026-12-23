@@ -10,7 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 - CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
 - Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
 - `enabled` setting. The status bar now switches validation for the current workspace only.
-- Validation while you type (`validateOnType`).
+- Validation while you type, off by default (`validateOnType`).
 - The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
 - Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
 - `exclude` setting for files that should not be validated.

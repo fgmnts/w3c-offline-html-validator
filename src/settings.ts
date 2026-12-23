@@ -31,7 +31,7 @@ export function readSettings(scope?: vscode.ConfigurationScope) {
     enableDebugLogging: config.get("enableDebugLogging", false),
     javaPath: config.get("javaPath", ""),
     validateOnOpen: config.get("validateOnOpen", true),
-    validateOnType: config.get("validateOnType", true),
+    validateOnType: config.get("validateOnType", false),
     validationMode: config.get<ValidationMode>("validationMode", "server"),
   };
 }

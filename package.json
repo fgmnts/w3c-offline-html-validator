@@ -1,7 +1,7 @@
 {
   "name": "w3c-offline-html-validator",
   "displayName": "W3C Offline HTML Validator",
-  "description": "Validate HTML, XHTML, CSS and SVG with the W3C Nu Html Checker (vnu), offline. Checks as you type, with an ignore list and quick fixes. No Java needed.",
+  "description": "Validate HTML, XHTML, CSS and SVG with the W3C Nu Html Checker (vnu), offline. Fast checks on save or as you type, an ignore list and quick fixes. No Java needed.",
   "version": "0.2.0",
   "icon": "icon.png",
   "engines": {
@@ -76,9 +76,9 @@
         },
         "OfflineW3cHTMLValidator.validateOnType": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "scope": "resource",
-          "markdownDescription": "Validate while you type, shortly after each pause. Needs `#OfflineW3cHTMLValidator.validationMode#` set to `server`."
+          "markdownDescription": "Also validate while you type, shortly after each pause, instead of only when a file is opened or saved. Needs `#OfflineW3cHTMLValidator.validationMode#` set to `server`."
         },
         "OfflineW3cHTMLValidator.validationMode": {
           "type": "string",
