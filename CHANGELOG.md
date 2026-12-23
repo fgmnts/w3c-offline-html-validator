@@ -13,6 +13,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 - Validation while you type, off by default (`validateOnType`).
 - The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
 - Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
+- `serverPort` setting for the port of the validator server.
+- The validator starts when a window with files to validate opens, so the first check is fast too.
 - `exclude` setting for files that should not be validated.
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.

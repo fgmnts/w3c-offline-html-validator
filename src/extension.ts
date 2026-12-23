@@ -6,7 +6,7 @@ import { createLog, log } from "./log";
 import { SECTION, readSettings } from "./settings";
 import { StatusBar } from "./statusBar";
 import { ValidatorStore } from "./updater";
-import { validateWorkspace } from "./validateWorkspace";
+import { findFiles, validateWorkspace } from "./validateWorkspace";
 import { Validator, filterFileUri } from "./validator";
 
 const ENABLED_KEY = "offlineW3C.isValidationEnabled";
@@ -67,6 +67,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
     }
   };
 
+  /** Has the server ready before the first check, but only where there is something to check. */
+  const prepare = async () => {
+    if (isEnabled() && (vscode.workspace.textDocuments.some(isSupported) || (await findFiles(1)).length)) {
+      validator.warmUp();
+    }
+  };
+
   const validateIfNew = (document: vscode.TextDocument | undefined) => {
     if (document && readSettings(document).validateOnOpen && !validator.stateOf(document)) {
       void validate(document);
@@ -79,6 +86,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
     if (isEnabled()) {
       void validator.validateFiles(covered);
     }
+    void prepare();
     new Set(vscode.window.visibleTextEditors.map((editor) => editor.document)).forEach(
       (document) => void validate(document)
     );
@@ -125,8 +133,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
       validateIfNew(editor?.document);
     }),
     vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-      if (contentChanges.length && isEnabled() && isSupported(document) && isLive(document)) {
+      if (!contentChanges.length || !isEnabled() || !isSupported(document)) {
+        return;
+      }
+      if (isLive(document)) {
         validator.validateSoon(document);
+      } else {
+        // It stops after a while without checks; have it back before the file is saved.
+        validator.warmUp();
       }
     }),
     vscode.workspace.onDidCloseTextDocument((document) => validator.close(document)),
@@ -136,5 +150,6 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
 
   refreshStatusBar();
   validateIfNew(vscode.window.activeTextEditor?.document);
+  void prepare();
   return { statusBarText: () => statusBar.text };
 }

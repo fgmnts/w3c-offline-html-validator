@@ -23,9 +23,9 @@ const request = (text: string, changes: Partial<CheckRequest> = {}): CheckReques
 const messages = (output: string, text: string) => parseReport(output, text).issues.map((issue) => issue.message);
 
 /** Asks the host for its port, like another window would; undefined when no host is running. */
-function runningPort(): Promise<number | undefined> {
+function runningPort(preferred = 0): Promise<number | undefined> {
   return new Promise((resolve) => {
-    const socket = net.connect(hostAddress(runtime));
+    const socket = net.connect(hostAddress(runtime, preferred));
     socket.on("data", (data) => {
       socket.destroy();
       resolve(JSON.parse(String(data)).port);
@@ -34,12 +34,12 @@ function runningPort(): Promise<number | undefined> {
   });
 }
 
-async function untilStopped(): Promise<void> {
+async function untilStopped(preferred = 0): Promise<void> {
   // Asking for the port counts as a window, so leave the host alone in between.
-  for (let i = 0; i < 20 && (await runningPort()) !== undefined; i++) {
+  for (let i = 0; i < 20 && (await runningPort(preferred)) !== undefined; i++) {
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  assert.equal(await runningPort(), undefined);
+  assert.equal(await runningPort(preferred), undefined);
 }
 
 test("windows share one server, which stops after the last one leaves", async () => {
@@ -72,6 +72,41 @@ test("an idle window lets go by itself", async () => {
   const window = new SharedServer(200, 200);
   await window.check(runtime, request(page("")));
   await untilStopped();
+});
+
+test("warming up starts the server once, and checks use it", async () => {
+  const ports: number[] = [];
+  const window = new SharedServer(60_000, 200, () => 0, (port) => ports.push(port));
+  let starts = 0;
+  const warmUp = () => window.warmUp(() => (starts++, runtime), new AbortController().signal);
+  await Promise.all([warmUp(), warmUp(), warmUp()]);
+  await warmUp();
+  assert.equal(starts, 1);
+
+  await window.check(runtime, request(page("")));
+  assert.deepEqual(ports, [await runningPort()]);
+  window.disconnect();
+  await untilStopped();
+});
+
+test("uses the preferred port, or another one when it is taken", async () => {
+  const other = net.createServer();
+  await new Promise<void>((resolve) => other.listen(0, "127.0.0.1", resolve));
+  const { port: preferred } = other.address() as net.AddressInfo;
+  const portUsed = async () => {
+    const window = new SharedServer(60_000, 300, () => preferred);
+    await window.check(runtime, request(page("")));
+    const port = await runningPort(preferred);
+    window.disconnect();
+    await untilStopped(preferred);
+    return port;
+  };
+  try {
+    assert.notEqual(await portUsed(), preferred);
+  } finally {
+    await new Promise((resolve) => other.close(resolve));
+  }
+  assert.equal(await portUsed(), preferred);
 });
 
 test("the server and a single run report the same", async () => {

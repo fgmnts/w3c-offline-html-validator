@@ -123,7 +123,11 @@ To share a list with a CI job, set `filterFile` to a file in the format of the c
 
 ### **Memory Use and Multiple Windows**
 
-By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check. It only listens on your own computer.
+By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check or an edit.
+
+It starts when you open a window with files to validate, and again when you edit such a file after a break, so the first check does not have to wait for it.
+
+It only listens on your own computer, on a free port. Set `OfflineW3cHTMLValidator.serverPort` to choose the port; when that one is taken, it uses another. The log shows the address.
 
 On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. `validateOnType` has no effect then.
 
@@ -143,6 +147,7 @@ All names start with `OfflineW3cHTMLValidator.`
 | `validateOnOpen` | `true` | Validate when a file is opened or switched to. |
 | `validateOnType` | `false` | Also validate while you type. Only in `server` mode. |
 | `validationMode` | `"server"` | `server` keeps the validator running and shares it between windows; `singleRun` starts it for each check. |
+| `serverPort` | `0` | Port for the validator server; `0` picks a free one. |
 | `languages` | `[]` | More language identifiers to validate as HTML. |
 | `checkCss` | `false` | Validate CSS files. |
 | `checkSvg` | `false` | Validate SVG files. |

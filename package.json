@@ -93,6 +93,14 @@
           "default": "server",
           "markdownDescription": "How to run the validator. Choose `singleRun` on a computer with little memory."
         },
+        "OfflineW3cHTMLValidator.serverPort": {
+          "type": "integer",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 65535,
+          "scope": "machine",
+          "markdownDescription": "Port for the validator server, which only your own computer can reach. `0` picks a free port. When the port is taken, another one is used; the log shows which."
+        },
         "OfflineW3cHTMLValidator.languages": {
           "type": "array",
           "items": {

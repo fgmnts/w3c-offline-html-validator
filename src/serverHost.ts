@@ -83,7 +83,10 @@ function listen(retry: boolean): void {
 }
 
 async function startJava(): Promise<void> {
-  const port = await freePort();
+  const port = await freePort(options.port).catch((error: Error) => fail(error.message));
+  if (!port) {
+    return;
+  }
   let stderr = "";
   java = spawn(
     options.java,
@@ -115,10 +118,12 @@ async function startJava(): Promise<void> {
   }
 }
 
-function freePort(): Promise<number> {
-  return new Promise((resolve) => {
+/** The preferred port, or any other when that is taken or not allowed. */
+function freePort(preferred: number): Promise<number> {
+  return new Promise((resolve, reject) => {
     const probe = net.createServer();
-    probe.listen(0, "127.0.0.1", () => {
+    probe.on("error", (error) => (preferred ? resolve(freePort(0)) : reject(error)));
+    probe.listen(preferred, "127.0.0.1", () => {
       const { port } = probe.address() as net.AddressInfo;
       probe.close(() => resolve(port));
     });
