@@ -31,18 +31,9 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 - **Status Bar Integration**:
   - **W3C Branded Status Bar**: Displays "W3C" with clickable functionality to toggle validation.
   - **Error and Warning Indicators**:
-    - **Background Colors**:
-      - **Red Background**: Validation errors detected with error count.
-      - **Yellow Background**: Validation warnings detected with warning count.
-      - **Green Background**: Validation passed with no errors or warnings.
-      - **Gray Background**: Validation is disabled.
-    - **Status Text**:
-      - **"W3C"**: Validation enabled, not yet checked.
-      - **"W3C: X error(s)"**: Shows number of validation errors.
-      - **"W3C: X warning(s)"**: Shows number of validation warnings.
-      - **"W3C: OK"**: Validation passed successfully.
-      - **"W3C (Disabled)"**: Validation is disabled.
-  - **Quick Access to Problems Pane**: When errors are present, clicking the status bar item opens the Problems pane.
+    - **Red background**: errors found. **Yellow background**: warnings found, or validation failed.
+    - **`W3C`** not checked yet, **spinner** validating, **check mark** no problems, **crossed circle** turned off.
+    - Otherwise the counts, such as `W3C: 2 errors, 1 warning`.
 - **Error and Warning Diagnostics**:
   - Validation errors and warnings are displayed in the **Problems** pane.
   - Errors and warnings are highlighted directly in the editor for easy identification.
@@ -117,7 +108,7 @@ The extension contributes the following settings:
 4. **`OfflineW3cHTMLValidator.enableDebugLogging`**:
    - **Type**: `boolean`
    - **Default**: `false`
-   - **Description**: Enable debug logging to the VSCode developer console.
+   - **Description**: Write details of every validation to the "W3C HTML Validator" output channel.
 
 5. **`OfflineW3cHTMLValidator.javaPath`**:
    - **Type**: `string`

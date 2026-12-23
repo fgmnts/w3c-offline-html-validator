@@ -9,8 +9,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
 
+- Messages, timings and failures are written to the **W3C HTML Validator** output channel.
+
 ### Changed
 
+- The text in the editor is validated, so unsaved and untitled documents work too.
+- The status bar shows errors, warnings and info messages together.
 - The bundled validator goes from version 20.6.30 (2020) to 26.12.12.
 - Each platform gets its own package with one Java runtime, so downloads are much smaller.
 - The extension is listed under **Linters** in the Marketplace.
@@ -22,6 +26,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- No more "Validator produced no output" popup when switching tabs, typing or saving during a validation.
+- Problems underline the whole element instead of one position after it.
+- Info messages are shown as info instead of as warnings, and problems are labelled "W3C".
+- Changed settings apply right away, without a reload.
+- A repeated failure shows one popup instead of one per validation.
+- Status bar colours VS Code does not support are replaced by icons.
 - Removed the invalid `onSave` activation event.
 - The README now states the real default of `validateOnOpen` (`true`).
 

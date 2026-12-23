@@ -52,7 +52,7 @@
         "OfflineW3cHTMLValidator.enableDebugLogging": {
           "type": "boolean",
           "default": false,
-          "description": "Enable debug logging to the VSCode developer console."
+          "description": "Write details of every validation to the \"W3C HTML Validator\" output channel."
         },
         "OfflineW3cHTMLValidator.javaPath": {
           "type": "string",
