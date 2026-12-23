@@ -1,0 +1,127 @@
+import * as assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import * as net from "node:net";
+import * as os from "node:os";
+import * as path from "node:path";
+import { test } from "node:test";
+import { CheckRequest } from "../../cli";
+import { Engine } from "../../engine";
+import { resolveRuntime } from "../../runtime";
+import { SharedServer } from "../../server";
+import { hostAddress } from "../../serverProtocol";
+import { parseReport } from "../../vnu";
+
+// Keeps these tests away from a server that a real editor is using.
+process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(os.tmpdir(), "x-"));
+
+const runtime = resolveRuntime(path.join(__dirname, "..", "..", ".."), "");
+const page = (body: string, lang = "en") =>
+  `<!DOCTYPE html>\n<html lang="${lang}">\n<head><title>é</title></head>\n<body>\n${body}\n</body>\n</html>\n`;
+const request = (text: string, changes: Partial<CheckRequest> = {}): CheckRequest => ({
+  text, contentType: "text/html", noStream: true, noLangDetect: true, signal: new AbortController().signal, ...changes,
+});
+const messages = (output: string, text: string) => parseReport(output, text).issues.map((issue) => issue.message);
+
+/** Asks the host for its port, like another window would; undefined when no host is running. */
+function runningPort(): Promise<number | undefined> {
+  return new Promise((resolve) => {
+    const socket = net.connect(hostAddress(runtime));
+    socket.on("data", (data) => {
+      socket.destroy();
+      resolve(JSON.parse(String(data)).port);
+    });
+    socket.on("error", () => resolve(undefined));
+  });
+}
+
+async function untilStopped(): Promise<void> {
+  // Asking for the port counts as a window, so leave the host alone in between.
+  for (let i = 0; i < 20 && (await runningPort()) !== undefined; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  assert.equal(await runningPort(), undefined);
+}
+
+test("windows share one server, which stops after the last one leaves", async () => {
+  const windows = [1, 2, 3].map(() => new SharedServer(60_000, 300));
+  const text = page('<img src="a.png">');
+  // All at once, so they race to start it.
+  const outputs = await Promise.all(windows.map((window) => window.check(runtime, request(text))));
+  for (const output of outputs) {
+    assert.match(messages(output, text).join(), /“alt”/);
+  }
+  const port = await runningPort();
+  assert.ok(port);
+
+  windows[0].disconnect();
+  windows[1].disconnect();
+  await new Promise((resolve) => setTimeout(resolve, 600));
+  await windows[2].check(runtime, request(text));
+  assert.equal(await runningPort(), port, "the server must stay while a window uses it");
+
+  windows[2].disconnect();
+  await untilStopped();
+
+  // And it starts again when needed.
+  await windows[0].check(runtime, request(text));
+  windows[0].disconnect();
+  await untilStopped();
+});
+
+test("an idle window lets go by itself", async () => {
+  const window = new SharedServer(200, 200);
+  await window.check(runtime, request(page("")));
+  await untilStopped();
+});
+
+test("the server and a single run report the same", async () => {
+  const engine = new Engine((reason) => assert.fail(reason));
+  const dutch = "<p>Dit is een vrij lange Nederlandse tekst over fietsen in de stad, zodat de taal goed herkend kan worden door de validator en er een melding komt.</p>".repeat(20);
+  const requests = [
+    request(page('<section><p>a</p></section>\n<img src="a.png">\n<style>a { colr: red }</style>')),
+    request(page('<table>stray<tr><td>a</td></tr></table>\n<img src="a.png">')),
+    request(page(dutch)),
+    request(page(dutch), { noLangDetect: false }),
+    request('<html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body><p foo="1">a</p></body></html>', {
+      contentType: "application/xhtml+xml",
+    }),
+    request("body { colr: red }\n.a { width: 10xx; }\n", { contentType: "text/css" }),
+    request('<svg xmlns="http://www.w3.org/2000/svg"><rect foo="1" width="1" height="1"/></svg>', { contentType: "image/svg+xml" }),
+  ];
+  try {
+    await Promise.all(
+      requests.map(async (item) => {
+        const [server, single] = await Promise.all([
+          engine.check(runtime, "server", item),
+          new Engine().check(runtime, "singleRun", item),
+        ]);
+        assert.deepEqual(server.issues, single.issues);
+        assert.equal(server.incomplete, false);
+        assert.ok(item.text.includes(dutch) && item.noLangDetect ? !server.issues.length : server.issues.length);
+      })
+    );
+  } finally {
+    engine.reset();
+  }
+});
+
+test("falls back to single runs when the server cannot start", async () => {
+  const reasons: string[] = [];
+  const engine = new Engine((reason) => reasons.push(reason));
+  const broken = { ...runtime, java: "/does/not/exist/java", bundled: false };
+  await assert.rejects(engine.check(broken, "server", request("")), /Install Java 17 or newer/);
+  assert.equal(reasons.length, 1);
+  await assert.rejects(engine.check(broken, "server", request("")), /Install Java 17 or newer/);
+  assert.equal(reasons.length, 1, "it must not try the server again right away");
+  engine.reset();
+});
+
+test("a cancelled check rejects and leaves the server usable", async () => {
+  const server = new SharedServer();
+  const run = new AbortController();
+  const cancelled = server.check(runtime, request(page(""), { signal: run.signal }));
+  run.abort();
+  await assert.rejects(cancelled);
+  assert.ok(await server.check(runtime, request(page(""))));
+  server.disconnect();
+});

@@ -11,7 +11,13 @@ if git diff --quiet origin/main...origin/develop; then
 fi
 
 version=$(git show origin/develop:package.json | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
-title="Promote develop to main ($version)"
+if [ -n "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+  title="Promote develop to main"
+  effect="Merging does **not** publish anything: version $version is already released. For a release, first raise the version in package.json on develop."
+else
+  title="Release $version: promote develop to main"
+  effect="**Merging publishes version $version to the VS Code Marketplace**, once the Release workflow has tested and built it again."
+fi
 # One line per merged pull request or direct commit; a merge carries the title in its body.
 changes=$(git log --first-parent --reverse --format='%s%x09%b%x1e' origin/main..origin/develop | node -e '
   const entries = require("fs").readFileSync(0, "utf8").split("\x1e").map((entry) => entry.trim()).filter(Boolean);
@@ -20,7 +26,9 @@ changes=$(git log --first-parent --reverse --format='%s%x09%b%x1e' origin/main..
     const number = /^Merge pull request (#\d+)/.exec(subject)?.[1];
     console.log(number ? `- ${body.split("\n")[0] || subject} (${number})` : `- ${subject}`);
   }')
-body="Merge with a merge commit, so develop and main keep a shared history.
+body="$effect
+
+Merge with a merge commit, so develop and main keep a shared history.
 
 ## Changes
 

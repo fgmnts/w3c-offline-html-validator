@@ -10,6 +10,22 @@ export interface Runtime {
 
 const exe = process.platform === "win32" ? ".exe" : "";
 
+/** Repairs a runtime that lost its executable bit on the way, for example when packaged on Windows. */
+function makeExecutable(file: string): void {
+  if (process.platform === "win32") {
+    return;
+  }
+  try {
+    fs.accessSync(file, fs.constants.X_OK);
+  } catch {
+    try {
+      fs.chmodSync(file, 0o755);
+    } catch {
+      // Not our file to change; starting Java will report the problem.
+    }
+  }
+}
+
 /**
  * Picks the Java to run vnu.jar with: the configured one, else the runtime in
  * this package, else JAVA_HOME, else whatever `java` is on the PATH.
@@ -27,6 +43,7 @@ export function resolveRuntime(
   }
   const bundled = path.join(extensionPath, "validator", "runtime", "bin", `java${exe}`);
   if (fs.existsSync(bundled)) {
+    makeExecutable(bundled);
     return { java: bundled, jar, bundled: true };
   }
   const fromEnv = env.JAVA_HOME && path.join(env.JAVA_HOME, "bin", `java${exe}`);

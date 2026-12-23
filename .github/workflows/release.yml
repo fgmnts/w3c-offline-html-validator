@@ -1,0 +1,74 @@
+name: Release
+
+# Publishes to the VS Code Marketplace when main gets a version that has no tag
+# yet, and then tags it. The Marketplace trusts this repository, this workflow
+# file and this environment (Trusted Publishing), so there is no token.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  check:
+    name: Look for a new version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      new: ${{ steps.version.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          tag=$(git ls-remote --tags origin "refs/tags/v$version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ -n "$tag" ]; then
+            echo "new=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Nothing to publish: $version is already released. Raise the version in package.json for a new release."
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  build:
+    needs: check
+    if: needs.check.outputs.new == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to the Marketplace
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: marketplace
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vsix-*
+          path: packages
+          merge-multiple: true
+      - name: Publish all packages
+        run: |
+          ls -l packages
+          # Skipping duplicates makes it safe to rerun after a partial failure.
+          npx vsce publish --oidc --skip-duplicate --packagePath packages/*.vsix
+      # Last, so a failed release can simply be run again.
+      - name: Tag the release
+        env:
+          TAG: v${{ needs.check.outputs.version }}
+        run: |
+          git tag "$TAG"
+          git push origin "$TAG"

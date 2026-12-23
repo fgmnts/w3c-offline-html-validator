@@ -1,7 +1,8 @@
 name: Promote develop to main
 
 # Opens the pull request from develop to main, or refreshes it when it is open.
-# Merging stays a decision of a person, and needs a green CI on develop.
+# Merging stays a decision of a person: it publishes a release when the version is
+# new (see release.yml), and it needs a green CI on develop.
 on:
   workflow_dispatch:
 

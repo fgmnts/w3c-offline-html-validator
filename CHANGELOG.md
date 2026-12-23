@@ -6,11 +6,26 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- The checker updates itself, 7 days after a new version is released (`autoUpdate`, and the command **Update Validator Now**).
+- CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
+- Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
+- `enabled` setting. The status bar now switches validation for the current workspace only.
+- Validation while you type (`validateOnType`).
+- The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
+- Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
+- `exclude` setting for files that should not be validated.
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
 
+- Messages, timings and failures are written to the **W3C HTML Validator** output channel.
+
 ### Changed
 
+- The extension now has a license: GPL-3.0.
+- Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
+- The status bar item only shows for files that can be validated.
+- The text in the editor is validated, so unsaved and untitled documents work too.
+- The status bar shows errors, warnings and info messages together.
 - The bundled validator goes from version 20.6.30 (2020) to 26.12.12.
 - Each platform gets its own package with one Java runtime, so downloads are much smaller.
 - The extension is listed under **Linters** in the Marketplace.
@@ -22,6 +37,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Fixed
 
+- A bundled runtime that lost its executable bit on macOS or Linux is repaired when the extension starts it.
+- No more "Validator produced no output" popup when switching tabs, typing or saving during a validation.
+- Problems underline the whole element instead of one position after it.
+- Info messages are shown as info instead of as warnings, and problems are labelled "W3C".
+- Changed settings apply right away, without a reload.
+- A repeated failure shows one popup instead of one per validation.
+- Status bar colours VS Code does not support are replaced by icons.
 - Removed the invalid `onSave` activation event.
 - The README now states the real default of `validateOnOpen` (`true`).
 
