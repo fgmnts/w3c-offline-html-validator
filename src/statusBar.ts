@@ -23,6 +23,7 @@ export class StatusBar implements vscode.Disposable {
 
   /** Shows the state of the active document; undefined means not checked yet. */
   update(enabled: boolean, state: State | undefined): void {
+    // Icons come after the name, so that stays in one place.
     let text = "W3C";
     let summary = "Not validated yet";
     // VS Code supports only these two background colours.
@@ -30,13 +31,13 @@ export class StatusBar implements vscode.Disposable {
     let passed = false;
     let command = "offlineW3C.toggleValidation";
     if (!enabled) {
-      text = "$(circle-slash) W3C";
+      text = "W3C $(circle-slash)";
       summary = "Validation is off in this workspace";
     } else if (state?.kind === "running") {
-      text = "$(loading~spin) W3C";
+      text = "W3C $(loading~spin)";
       summary = "Validating…";
     } else if (state?.kind === "failed") {
-      text = "$(warning) W3C: failed";
+      text = "W3C $(warning) failed";
       summary = state.reason;
       background = "statusBarItem.warningBackground";
       command = "offlineW3C.showLog";
@@ -46,7 +47,7 @@ export class StatusBar implements vscode.Disposable {
         ...count(state.warnings, "warning"),
         ...count(state.infos, "info", "info"),
       ].join(", ");
-      text = found ? `W3C: ${found}` : "$(check) W3C";
+      text = found ? `W3C: ${found}` : "W3C $(check)";
       summary = `${found || "No problems found"}${state.ignored ? ` (${state.ignored} ignored)` : ""}`;
       passed = !found;
       if (found) {
