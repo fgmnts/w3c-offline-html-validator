@@ -24,7 +24,7 @@ A new checker, an ignore list, more file types and much faster checks.
 - `serverPort` setting for the port of the validator server.
 - The validator starts when a window with files to validate opens, so the first check is fast too.
 - `exclude` setting for files that should not be validated.
-- Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
+- Native packages for Apple Silicon, Linux arm64 and Windows arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
 - Messages, timings and failures are written to the **W3C HTML Validator** output channel.
 
