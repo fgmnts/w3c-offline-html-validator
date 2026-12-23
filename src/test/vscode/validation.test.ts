@@ -35,12 +35,12 @@ suite("Validation", () => {
         language: "html",
         content: '<!DOCTYPE html>\n<html lang="en"><title>x</title><p>a</p></html>',
       });
-  });
-    const editor = await vscode.window.showTextDocument(document);
-    await editor.edit((edit) => edit.insert(document.lineAt(1).range.end, '\n<img src="a.png">'));
-    await until("a problem", () => messagesFor(document.uri).some((message) => message.includes("“alt”")));
-    await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), ' alt=""'));
-    await until("the problem to go", () => !messagesFor(document.uri).some((message) => message.includes("“alt”")));
+      const editor = await vscode.window.showTextDocument(document);
+      await editor.edit((edit) => edit.insert(document.lineAt(1).range.end, '\n<img src="a.png">'));
+      await until("a problem", () => messagesFor(document.uri).some((message) => message.includes("“alt”")));
+      await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), ' alt=""'));
+      await until("the problem to go", () => !messagesFor(document.uri).some((message) => message.includes("“alt”")));
+    });
   });
 
   test("badge and problems stay until the next save", async () => {
