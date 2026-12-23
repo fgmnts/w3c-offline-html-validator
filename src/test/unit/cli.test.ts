@@ -9,7 +9,7 @@ import { parseReport } from "../../vnu";
 const root = path.join(__dirname, "..", "..", "..");
 const runtime = resolveRuntime(root, "");
 const page = (body: string) => `<!DOCTYPE html>\n<html lang="en">\n<head><title>é “x”</title></head>\n<body>\n${body}\n</body>\n</html>\n`;
-const options = { noStream: true, noLangDetect: true };
+const options = { contentType: "text/html", noStream: true, noLangDetect: true } as const;
 const signal = () => new AbortController().signal;
 
 test("validates text, not a file", async () => {

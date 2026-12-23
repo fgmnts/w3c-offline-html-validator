@@ -1,6 +1,6 @@
 import * as assert from "assert";
 import * as vscode from "vscode";
-import { fixture, messagesFor, until } from "./helpers";
+import { fixture, messagesFor, until, withSetting } from "./helpers";
 
 suite("Validation", () => {
   test("reports problems when an HTML file is opened", async () => {
@@ -25,6 +25,26 @@ suite("Validation", () => {
     });
     await vscode.window.showTextDocument(document);
     await until("diagnostics", () => messagesFor(document.uri).some((message) => message.includes("“alt”")));
+  });
+
+  test("follows the text while typing", async () => {
+    const document = await vscode.workspace.openTextDocument({
+      language: "html",
+      content: '<!DOCTYPE html>\n<html lang="en"><title>x</title><p>a</p></html>',
+    });
+    const editor = await vscode.window.showTextDocument(document);
+    await editor.edit((edit) => edit.insert(document.lineAt(1).range.end, '\n<img src="a.png">'));
+    await until("a problem", () => messagesFor(document.uri).some((message) => message.includes("“alt”")));
+    await editor.edit((edit) => edit.insert(new vscode.Position(2, 4), ' alt=""'));
+    await until("the problem to go", () => !messagesFor(document.uri).some((message) => message.includes("“alt”")));
+  });
+
+  test("works without the server", async () => {
+    await withSetting("validationMode", "singleRun", async () => {
+      const uri = fixture("errors.html");
+      await vscode.window.showTextDocument(uri);
+      await until("diagnostics", () => vscode.languages.getDiagnostics(uri).length > 0);
+    });
   });
 
   test("finishes a file after switching to another one", async () => {

@@ -136,6 +136,25 @@
           ],
           "scope": "resource",
           "markdownDescription": "Glob patterns of files not to validate."
+        },
+        "OfflineW3cHTMLValidator.validationMode": {
+          "type": "string",
+          "enum": [
+            "server",
+            "singleRun"
+          ],
+          "enumDescriptions": [
+            "Keep the validator running in the background, shared by all windows. Checks take milliseconds. Uses about 350 MB of memory, freed after 10 minutes without a check.",
+            "Start the validator for each check and stop it afterwards. Nothing stays in memory, but every check takes a second or more, and validating while typing is off."
+          ],
+          "default": "server",
+          "markdownDescription": "How to run the validator. Choose `singleRun` on a computer with little memory."
+        },
+        "OfflineW3cHTMLValidator.validateOnType": {
+          "type": "boolean",
+          "default": true,
+          "scope": "resource",
+          "markdownDescription": "Validate while you type, shortly after each pause. Needs `#OfflineW3cHTMLValidator.validationMode#` set to `server`."
         }
       }
     }

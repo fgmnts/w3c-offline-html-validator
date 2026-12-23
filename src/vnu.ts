@@ -27,6 +27,9 @@ export interface Report {
   incomplete: boolean;
 }
 
+/** Remarks about how the checker works, not about the document. */
+const CHATTER = /^(Using the (preset|schema) for|The Content-Type was) /;
+
 export function splitLines(text: string): string[] {
   return text.split(/\r\n|\r|\n/);
 }
@@ -46,6 +49,9 @@ export function parseReport(output: string, text: string): Report {
   const issues: Issue[] = [];
   let incomplete = false;
   for (const message of messages) {
+    if (CHATTER.test(message.message ?? "")) {
+      continue;
+    }
     if (message.type === "non-document-error") {
       throw new Error(message.message ?? "The validator failed");
     }

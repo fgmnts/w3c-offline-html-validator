@@ -17,9 +17,16 @@ export function activate(context: vscode.ExtensionContext): void {
     document.languageId === "html" &&
     !readSettings(document).exclude.some((pattern) => vscode.languages.match({ pattern }, document));
 
+  /** Starting Java after every pause in typing would be too heavy, so this needs the server. */
+  const isLive = (document: vscode.TextDocument) => {
+    const { validateOnType, validationMode } = readSettings(document);
+    return validateOnType && validationMode === "server";
+  };
+
   const refreshStatusBar = () => {
     const document = vscode.window.activeTextEditor?.document;
-    statusBar.update(isEnabled(), document && validator.stateOf(document));
+    const state = document && (isLive(document) ? validator.lastStateOf(document) : validator.stateOf(document));
+    statusBar.update(isEnabled(), state);
   };
 
   const validate = async (document: vscode.TextDocument) => {
@@ -70,9 +77,13 @@ export function activate(context: vscode.ExtensionContext): void {
       validateIfNew(editor?.document);
     }),
     vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
-      if (contentChanges.length && isSupported(document)) {
-        validator.cancel(document);
-        refreshStatusBar();
+      if (contentChanges.length && isEnabled() && isSupported(document)) {
+        if (isLive(document)) {
+          validator.validateSoon(document);
+        } else {
+          validator.cancel(document);
+          refreshStatusBar();
+        }
       }
     }),
     vscode.workspace.onDidCloseTextDocument((document) => validator.forget(document))

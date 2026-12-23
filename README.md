@@ -16,6 +16,7 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
   - [Status Bar Integration](#status-bar-integration)
   - [Enabling/Disabling Validation](#enablingdisabling-validation)
   - [Ignoring Messages](#ignoring-messages)
+  - [Memory Use and Multiple Windows](#memory-use-and-multiple-windows)
 - [Extension Settings](#extension-settings)
 - [Known Issues](#known-issues)
 - [Release Notes](#release-notes)
@@ -27,7 +28,7 @@ A Visual Studio Code extension that provides offline HTML validation using W3C s
 ## **Features**
 
 - **Offline HTML Validation**: Validate your HTML files using W3C standards without needing an internet connection.
-- **Automatic Validation on Save**: Automatically validates HTML files every time you save them.
+- **Validation while you type**: results follow a moment after you pause, saved or not. Also on save and on open.
 - **Real-time Validation State**: Status bar updates immediately when code changes, showing current validation state.
 - **Status Bar Integration**:
   - **W3C Branded Status Bar**: Displays "W3C" with clickable functionality to toggle validation.
@@ -113,6 +114,12 @@ Nothing in here is reported.
 
 To share a list with a CI job, set `filterFile` to a file in the format of the checker's `--filterfile`.
 
+### **Memory Use and Multiple Windows**
+
+By default the validator keeps running in the background, so a check takes milliseconds instead of a second. All VS Code windows on a computer share one validator. It uses about 350 MB of memory and stops shortly after the last window closes, or after 10 minutes without a check. It only listens on your own computer and never fetches anything from the network.
+
+On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. Checks run on open and on save, not while you type.
+
 ---
 
 ## **Extension Settings**
@@ -151,6 +158,16 @@ The extension contributes the following settings:
    - **Default**: `true`
    - **Description**: Validate HTML files when they are opened or when switching between documents.
 
+7. **`OfflineW3cHTMLValidator.validationMode`**:
+   - **Type**: `server` or `singleRun`
+   - **Default**: `server`
+   - **Description**: Keep the validator running and share it between windows, or start it for each check to save memory.
+
+8. **`OfflineW3cHTMLValidator.validateOnType`**:
+   - **Type**: `boolean`
+   - **Default**: `true`
+   - **Description**: Validate while you type. Only in `server` mode.
+
 ---
 
 ## **Known Issues**
@@ -159,9 +176,6 @@ The extension contributes the following settings:
   - The extension uses status bar messages instead of pop-up notifications to inform about validation results due to limitations in programmatically dismissing pop-ups.
 - **Focus Management**:
   - The `autoOpenProblems` setting will take focus away from the editor when automatically opening the Problems pane. This is a VS Code limitation and cannot be avoided.
-- **Performance on Large Files**:
-  - Validation may be slower for very large HTML files.
-
 ---
 
 ## **Release Notes**

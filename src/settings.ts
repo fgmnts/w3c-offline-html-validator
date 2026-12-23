@@ -1,4 +1,5 @@
 import * as vscode from "vscode";
+import { ValidationMode } from "./engine";
 import { Severity } from "./vnu";
 
 export const SECTION = "OfflineW3cHTMLValidator";
@@ -25,5 +26,7 @@ export function readSettings(scope?: vscode.ConfigurationScope) {
     enableDebugLogging: config.get("enableDebugLogging", false),
     javaPath: config.get("javaPath", ""),
     validateOnOpen: config.get("validateOnOpen", true),
+    validateOnType: config.get("validateOnType", true),
+    validationMode: config.get<ValidationMode>("validationMode", "server"),
   };
 }

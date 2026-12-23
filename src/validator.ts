@@ -1,11 +1,12 @@
 import * as path from "path";
 import * as vscode from "vscode";
-import { runOnce } from "./cli";
+import { contentTypeOf } from "./contentType";
+import { Engine } from "./engine";
 import { applyFilters } from "./filter";
 import { log } from "./log";
 import { resolveRuntime } from "./runtime";
 import { readSettings } from "./settings";
-import { Issue, Severity, parseReport } from "./vnu";
+import { Issue, Severity } from "./vnu";
 
 /** Marks our diagnostics in the Problems pane. */
 export const DIAGNOSTIC_SOURCE = "W3C";
@@ -22,10 +23,17 @@ const SEVERITIES: Record<Severity, vscode.DiagnosticSeverity> = {
   hint: vscode.DiagnosticSeverity.Hint,
 };
 
+const TYPING_PAUSE_MS = 400;
+const SPINNER_DELAY_MS = 200;
+
 /** Validates documents and keeps the outcome per document. */
 export class Validator implements vscode.Disposable {
   private readonly diagnostics = vscode.languages.createDiagnosticCollection("w3c-html-validator");
+  private readonly engine = new Engine((reason) =>
+    log.error(`The validator server failed, so each check starts Java for now: ${reason}`)
+  );
   private readonly runs = new Map<string, AbortController>();
+  private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly results = new Map<string, { version: number; state: State }>();
   private readonly changed = new vscode.EventEmitter<void>();
   private failureShown = false;
@@ -41,6 +49,20 @@ export class Validator implements vscode.Disposable {
     return result?.version === document.version ? result.state : undefined;
   }
 
+  /** The last known outcome, which may be from before the latest edits. */
+  lastStateOf(document: vscode.TextDocument): State | undefined {
+    return this.results.get(document.uri.toString())?.state;
+  }
+
+  /** Validates once typing pauses. */
+  validateSoon(document: vscode.TextDocument): void {
+    this.cancel(document);
+    this.timers.set(
+      document.uri.toString(),
+      setTimeout(() => void this.validate(document), TYPING_PAUSE_MS)
+    );
+  }
+
   async validate(document: vscode.TextDocument): Promise<void> {
     const key = document.uri.toString();
     this.cancel(document);
@@ -48,18 +70,20 @@ export class Validator implements vscode.Disposable {
     this.runs.set(key, run);
     const version = document.version;
     const settings = readSettings(document);
-    this.setState(key, version, { kind: "running" });
+    // Most checks are done before a spinner would be noticed.
+    const spinner = setTimeout(() => this.setState(key, version, { kind: "running" }), SPINNER_DELAY_MS);
 
     let state: State;
     try {
       const text = document.getText();
       const started = Date.now();
       const runtime = resolveRuntime(this.extensionPath, settings.javaPath);
-      const output = await runOnce(runtime, { ...settings, text, signal: run.signal });
-      if (run.signal.aborted) {
-        return;
-      }
-      const report = parseReport(output, text);
+      const report = await this.engine.check(runtime, settings.validationMode, {
+        ...settings,
+        text,
+        contentType: contentTypeOf(document.uri.path),
+        signal: run.signal,
+      });
       const filterFile = await readFilterFile(document, settings.filterFile);
       if (run.signal.aborted) {
         return;
@@ -81,6 +105,7 @@ export class Validator implements vscode.Disposable {
       this.reportFailure(document, reason);
       state = { kind: "failed", reason };
     } finally {
+      clearTimeout(spinner);
       if (this.runs.get(key) === run) {
         this.runs.delete(key);
       }
@@ -88,9 +113,12 @@ export class Validator implements vscode.Disposable {
     this.setState(key, version, state);
   }
 
-  /** Stops a running check. Problems already shown stay until the next one. */
+  /** Stops a running or planned check. Problems already shown stay until the next one. */
   cancel(document: vscode.TextDocument): void {
-    this.runs.get(document.uri.toString())?.abort();
+    const key = document.uri.toString();
+    this.runs.get(key)?.abort();
+    clearTimeout(this.timers.get(key));
+    this.timers.delete(key);
   }
 
   /** Forgets everything about a document. */
@@ -102,16 +130,24 @@ export class Validator implements vscode.Disposable {
 
   /** Forgets every document. */
   clear(): void {
-    this.runs.forEach((run) => run.abort());
+    this.stopAll();
+    this.engine.reset();
     this.results.clear();
     this.diagnostics.clear();
     this.changed.fire();
   }
 
   dispose(): void {
-    this.runs.forEach((run) => run.abort());
+    this.stopAll();
+    this.engine.reset();
     this.diagnostics.dispose();
     this.changed.dispose();
+  }
+
+  private stopAll(): void {
+    this.runs.forEach((run) => run.abort());
+    this.timers.forEach((timer) => clearTimeout(timer));
+    this.timers.clear();
   }
 
   private setState(key: string, version: number, state: State): void {

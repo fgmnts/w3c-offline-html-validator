@@ -6,6 +6,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- Validation while you type (`validateOnType`).
+- The validator keeps running in the background and is shared by all windows, which makes checks take milliseconds. Set `validationMode` to `singleRun` to save memory instead.
 - Ignore messages with the `ignore`, `ignorePresets`, `severityOverrides`, `minimumSeverity` and `filterFile` settings, with quick fixes, or with `w3c-ignore-next-line`, `w3c-disable` and `w3c-enable` comments.
 - `exclude` setting for files that should not be validated.
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.

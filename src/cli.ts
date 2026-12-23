@@ -1,8 +1,13 @@
 import { spawn } from "child_process";
+import { mkdtemp, rm, writeFile } from "fs/promises";
+import { tmpdir } from "os";
+import * as path from "path";
+import { ContentType } from "./contentType";
 import { Runtime } from "./runtime";
 
 export interface CheckRequest {
   text: string;
+  contentType: ContentType;
   noStream: boolean;
   noLangDetect: boolean;
   signal: AbortSignal;
@@ -11,7 +16,7 @@ export interface CheckRequest {
 const TIMEOUT_MS = 30_000;
 
 /** Starts Java for one check and resolves with the checker's JSON output. */
-export function runOnce(runtime: Runtime, request: CheckRequest): Promise<string> {
+export async function runOnce(runtime: Runtime, request: CheckRequest): Promise<string> {
   const args = [
     "-jar", runtime.jar,
     "--format", "json",
@@ -19,9 +24,19 @@ export function runOnce(runtime: Runtime, request: CheckRequest): Promise<string
     "--exit-zero-always",
     ...(request.noStream ? ["--no-stream"] : []),
     ...(request.noLangDetect ? ["--no-langdetect"] : []),
-    "-",
   ];
-  return runJava(runtime, args, request.signal, request.text);
+  if (request.contentType === "text/html") {
+    return runJava(runtime, [...args, "-"], request.signal, request.text);
+  }
+  // From stdin the checker reads everything as HTML; for XHTML it goes by the file extension.
+  const folder = await mkdtemp(path.join(tmpdir(), "w3c-validator-"));
+  try {
+    const file = path.join(folder, "document.xhtml");
+    await writeFile(file, request.text);
+    return await runJava(runtime, [...args, file], request.signal);
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 }
 
 /** Runs Java to completion and resolves with its stdout. */
