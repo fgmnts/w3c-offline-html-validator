@@ -1,0 +1,27 @@
+name: Promote develop to main
+
+# Opens the pull request from develop to main, or refreshes it when it is open.
+# Merging stays a decision of a person, and needs a green CI on develop.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency: promote
+
+jobs:
+  promote:
+    name: Open the pull request
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+      - name: Open or refresh
+        run: bash .github/scripts/promote.sh
+        env:
+          GH_TOKEN: ${{ github.token }}

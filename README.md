@@ -182,6 +182,10 @@ Contributions are welcome! Please follow these steps:
 5. **Submit a Pull Request**:
    - Push your changes to your fork and submit a pull request to the `develop` branch.
 
+6. **Promote to `main`** (maintainers):
+   - `main` is protected: it only accepts pull requests from `develop` with a green CI.
+   - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. Merge it with a merge commit.
+
 ---
 
 ## **License**
