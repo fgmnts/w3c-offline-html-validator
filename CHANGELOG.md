@@ -2,12 +2,20 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.0]
+
+A new checker, an ignore list, more file types and much faster checks.
+
+### When you update from 0.1.2
+
+- The checker is six years newer, so it can report problems in files that were clean before, and drop old ones. Use the new ignore settings for messages you do not want; the README has an example that comes close to the rules of 0.1.2.
+- The validator now stays in memory between checks (about 350 MB, shared by all windows). Set `validationMode` to `singleRun` if that is too much.
+- If you had turned validation off, it stays off: that is now the `enabled` setting.
 
 ### Added
 
 - The checker updates itself, 7 days after a new version is released (`autoUpdate`, and the command **Update Validator Now**).
-- CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`).
+- CSS and SVG files (`checkCss`, `checkSvg`) and templates (`languages`) can be validated too, when you switch them on.
 - Commands: **Validate Current File**, **Validate Workspace** and **Show Log**.
 - `enabled` setting. The status bar now switches validation for the current workspace only.
 - Validation while you type, off by default (`validateOnType`).
@@ -18,13 +26,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 - `exclude` setting for files that should not be validated.
 - Native packages for Apple Silicon and Linux arm64. Rosetta 2 is no longer needed.
 - `javaPath` setting to use your own Java 17+. Platforms without their own package use it, `JAVA_HOME` or the PATH.
-
 - Messages, timings and failures are written to the **W3C HTML Validator** output channel.
 
 ### Changed
 
 - The extension now has a license: GPL-3.0.
 - Clicking the status bar opens the Problems pane when there are problems. Hover for more actions.
+- The status bar shows a green check when a file has no problems. Themes and settings can change the colour (`offlineW3C.passedForeground`).
 - The status bar keeps its count until the next check, instead of clearing it at the first edit.
 - The status bar item only shows for files that can be validated.
 - The text in the editor is validated, so unsaved and untitled documents work too.
@@ -42,6 +50,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 - A bundled runtime that lost its executable bit on macOS or Linux is repaired when the extension starts it.
 - No more "Validator produced no output" popup when switching tabs, typing or saving during a validation.
+- With `noLangDetect` off, the same text gets the same answer about its language every time.
 - Problems underline the whole element instead of one position after it.
 - Info messages are shown as info instead of as warnings, and problems are labelled "W3C".
 - Changed settings apply right away, without a reload.

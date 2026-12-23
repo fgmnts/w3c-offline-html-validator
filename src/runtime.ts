@@ -1,6 +1,12 @@
 import * as fs from "fs";
 import * as path from "path";
 
+/**
+ * For every start of the checker. It guesses the language of a document from
+ * random samples, so without a fixed seed the same text can get another answer.
+ */
+export const CHECKER_JAVA_ARGS = ["-Dnu.validator.checker.langDetectionSeed=1"];
+
 export interface Runtime {
   java: string;
   jar: string;

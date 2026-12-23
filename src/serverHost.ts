@@ -6,6 +6,7 @@ import { ChildProcess, spawn } from "child_process";
 import * as fs from "fs";
 import * as http from "http";
 import * as net from "net";
+import { CHECKER_JAVA_ARGS } from "./runtime";
 import { HostMessage, HostOptions, USER_AGENT } from "./serverProtocol";
 
 const FAILURE_LINGER_MS = 2000;
@@ -93,6 +94,7 @@ async function startJava(): Promise<void> {
     [
       "-Xmx512m",
       "-XX:+UseSerialGC",
+      ...CHECKER_JAVA_ARGS,
       "-Dnu.validator.servlet.max-file-size=33554432",
       // Only check what is posted, never fetch a URL.
       "-Dnu.validator.servlet.allowed-address-type=none",

@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "fs/promises";
 import { tmpdir } from "os";
 import * as path from "path";
 import { ContentType } from "./contentType";
-import { Runtime } from "./runtime";
+import { CHECKER_JAVA_ARGS, Runtime } from "./runtime";
 
 export interface CheckRequest {
   text: string;
@@ -18,6 +18,7 @@ const TIMEOUT_MS = 30_000;
 /** Starts Java for one check and resolves with the checker's JSON output. */
 export async function runOnce(runtime: Runtime, request: CheckRequest): Promise<string> {
   const args = [
+    ...CHECKER_JAVA_ARGS,
     "-jar", runtime.jar,
     "--format", "json",
     "--stdout",
