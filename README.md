@@ -139,7 +139,7 @@ The extension contributes the following settings:
 
 7. **`OfflineW3cHTMLValidator.validateOnOpen`**:
    - **Type**: `boolean`
-   - **Default**: `false`
+   - **Default**: `true`
    - **Description**: Validate HTML files when they are opened or when switching between documents.
 
 ---
@@ -160,107 +160,7 @@ The extension contributes the following settings:
 
 ## **Release Notes**
 
-### **0.1.2**
-
-- **Enhanced User Experience**:
-  - **Animated Status Bar**: Added smooth animation during validation process with braille spinner
-  - **Improved Path Handling**: Fixed path escaping in vnu command arguments instead of in script wrapper
-  - **Better Error Handling**: Enhanced error messages and validation state management
-- **New Configuration Options**:
-  - **Debug Logging**: Added `OfflineW3cHTMLValidator.enableDebugLogging` setting for troubleshooting
-  - **Rosetta Detection**: Added `OfflineW3cHTMLValidator.rosetta` and `OfflineW3cHTMLValidator.rosettaComplex` settings for macOS Apple Silicon compatibility
-  - **Open Validation**: Added `OfflineW3cHTMLValidator.validateOnOpen` setting to validate HTML files when opened or switching documents
-- **Settings Modernization**:
-  - **Updated Configuration Namespace**: Changed from `offlineW3C` to `OfflineW3cHTMLValidator` to fix VS Code settings display formatting
-  - **Fixed Settings Display**: Resolved the "Offline W3 C: " spacing issue in VS Code settings UI
-- **Code Quality Improvements**:
-  - Improved code formatting and whitespace consistency
-  - Enhanced error handling and validation state management
-  - Better separation of concerns in validation logic
-
-### **0.1.0**
-
-- **Major UI/UX Overhaul**:
-  - **New Interface**: Complete redesign with improved W3C branding
-  - **Renamed Extension**: Changed from "HTML Validator" to "W3C Offline HTML Validator"
-  - **New Icon**: Updated extension icon for better visual identity
-  - **Enhanced Status Bar**: Improved W3C branding with clearer status indicators and better error/warning count display
-- **Cross-Platform Fixes**:
-  - **macOS Executable Permissions**: Fixed vnu executable permissions on macOS
-  - **Path Handling**: Improved handling of spaces in file paths for vnu, Java, and HTML documents across all platforms (Windows, macOS, Linux)
-- **Settings Modernization**:
-  - **Configuration Rename**: All settings now use `offlineW3C` prefix instead of `htmlValidator`
-  - **Simplified Settings**: Removed unused settings and streamlined configuration options
-  - **Updated Defaults**: More sensible default values for `noStream` and `noLangDetect`
-- **Code Quality Improvements**:
-  - Removed commented out code blocks and unused functions
-  - Simplified argument building for vnu command using spread syntax
-  - Improved error handling with cleaner error messages
-  - Fixed linter issues and improved code organization
-
-### **0.0.17**
-
-- **Code Cleanup and Optimization**:
-  - Removed commented out code blocks and unused functions
-  - Simplified argument building for vnu command using spread syntax
-  - Improved error handling with cleaner error messages
-  - Fixed linter issues and improved code organization
-  - Removed debug console.log statements
-  - Streamlined status bar logic
-- **Enhanced Status Bar**:
-  - Improved W3C branding with clearer status indicators
-  - Better error and warning count display
-  - Cleaner status bar text and tooltips
-- **Settings Simplification**:
-  - Removed unused settings (`showErrorMessages`, `showWarningMessages`, `showOkMessages`, `vnuExecutable`)
-  - Updated default values for `noStream` and `noLangDetect` to `true`
-  - Simplified configuration options
-
-### **0.0.14**
-
-- **Notifications**:
-  - Auto hide notifications
-
-### **0.0.11 - 0.0.13**
-
-- **UI/UX Improvements**:
-  - Added color-coded backgrounds to the status bar item to indicate validation status:
-    - **Green Background**: Validation passed.
-    - **Red Background**: Validation errors detected.
-    - **Gray Background**: Validation is disabled.
-  - Status bar item now provides quick access to the Problems pane when errors are present.
-- **Settings**:
-  - Introduced new settings to control notifications and behavior:
-    - **`htmlValidator.showErrorMessages`**
-    - **`htmlValidator.showWarningMessages`**
-    - **`htmlValidator.showOkMessages`**
-    - **`htmlValidator.autoOpenProblems`**
-    - **`htmlValidator.noStream`**
-    - **`htmlValidator.noLangDetect`**
-- **README.md**:
-  - Updated documentation to reflect new features and settings.
-
-### **0.0.10**
-
-- **Refactor**
-
-### **0.0.9**
-
-- **Status Bar Item**:
-  - Added status bar integration for toggling validation.
-  - Displays validation status and errors.
-- **Persistent Settings**:
-  - Validation state is stored globally and persists between sessions.
-
-### **0.0.2** - **0.0.8**
-
-- **Improvements**
-
-### **0.0.1**
-
-- **Initial Release**:
-  - Basic offline HTML validation on save.
-  - Inclusion of all necessary binaries for cross-platform support.
+See [CHANGELOG.md](CHANGELOG.md).
 
 ---
 
@@ -354,7 +254,7 @@ For questions, suggestions, or issues, please open an issue on the [GitHub repos
 
 - **Repository**: [https://github.com/fgmnts/w3c-offline-html-validator](https://github.com/fgmnts/w3c-offline-html-validator)
 - **Publisher**: `fgmnts`
-- **Category**: Other
+- **Category**: Linters
 
 ---
 
