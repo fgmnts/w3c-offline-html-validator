@@ -1,6 +1,6 @@
 import { CheckRequest, runOnce } from "./cli";
 import { Runtime } from "./runtime";
-import { SharedServer } from "./server";
+import { Disconnected, SharedServer } from "./server";
 import { Report, parseReport } from "./vnu";
 
 export type ValidationMode = "server" | "singleRun";
@@ -23,18 +23,23 @@ function readReport(output: string, { text, contentType }: CheckRequest): Report
   return report;
 }
 
+/** The server got ready, or the check was over, before the single run began. */
+class NotNeeded extends Error {}
+
 /** Checks documents, through the shared server or by starting Java for each check. */
 export class Engine {
   private readonly server: SharedServer;
   private serverBrokenUntil = 0;
   private warming = new AbortController();
+  private lastTurn: Promise<unknown> = Promise.resolve();
 
   constructor(
     private readonly onServerFailure: (reason: string) => void = () => undefined,
     preferredPort?: () => number,
-    onServerReady?: (port: number) => void
+    onServerReady?: (port: number) => void,
+    headStartMs?: number
   ) {
-    this.server = new SharedServer(undefined, undefined, preferredPort, onServerReady);
+    this.server = new SharedServer(undefined, undefined, preferredPort, onServerReady, headStartMs);
   }
 
   /** Gets the server ready, so the next check does not have to wait for it. */
@@ -56,23 +61,82 @@ export class Engine {
     if (mode === "singleRun") {
       this.server.disconnect();
     } else if (Date.now() >= this.serverBrokenUntil) {
-      try {
-        const report = readReport(await this.server.check(runtime, request), request);
-        // The server always streams. Where that makes the parser give up, only a single run can read on.
-        if (!(report.incomplete && request.noStream && request.contentType === "text/html")) {
-          // It also always guesses the language.
-          return request.noLangDetect
-            ? { ...report, issues: report.issues.filter((issue) => !LANGUAGE_GUESS.test(issue.message)) }
-            : report;
-        }
-      } catch (error) {
-        if (request.signal.aborted) {
-          throw error;
-        }
-        this.serverFailed(error);
-      }
+      return this.checkWithServer(runtime, request);
     }
     return readReport(await runOnce(runtime, request), request);
+  }
+
+  /**
+   * Uses the server. While that is slow to start, a single run checks the same
+   * text, and the first one with a result stops the other.
+   */
+  private async checkWithServer(runtime: Runtime, request: CheckRequest): Promise<Report> {
+    const finished = new AbortController();
+    const signal = AbortSignal.any([request.signal, finished.signal]);
+    const ownRequest = { ...request, signal };
+    const runSingle = async () => readReport(await runOnce(runtime, ownRequest), request);
+    let meanwhile: Promise<Report> = Promise.reject(new NotNeeded());
+    meanwhile.catch(() => undefined);
+
+    const onlyServer = async (onSlowStart: () => void) => {
+      let report: Report;
+      try {
+        report = readReport(await this.server.check(runtime, ownRequest, onSlowStart), request);
+      } catch (error) {
+        // Not a failure when it was us who stopped waiting for it.
+        if (!(error instanceof Disconnected || (signal.aborted && (error as Error).name === "AbortError"))) {
+          this.serverFailed(error);
+        }
+        return undefined;
+      }
+      // The server always streams. Where that makes the parser give up, only a single run can read on.
+      if (report.incomplete && request.noStream && request.contentType === "text/html") {
+        return undefined;
+      }
+      // It also always guesses the language.
+      return request.noLangDetect
+        ? { ...report, issues: report.issues.filter((issue) => !LANGUAGE_GUESS.test(issue.message)) }
+        : report;
+    };
+
+    try {
+      return await new Promise<Report>((resolve, reject) => {
+        const cancel = () => reject(new Error("The check was cancelled"));
+        if (signal.aborted) {
+          return cancel();
+        }
+        signal.addEventListener("abort", cancel, { once: true });
+        const fromServer = onlyServer(() => {
+          if (!signal.aborted) {
+            meanwhile = this.inTurn(runSingle, signal);
+            // When this fails, the server may still manage.
+            meanwhile.then(resolve, () => undefined);
+          }
+        });
+        fromServer
+          .then((report) => {
+            if (report || signal.aborted) {
+              return report!;
+            }
+            return meanwhile.catch((error) => (error instanceof NotNeeded ? runSingle() : Promise.reject(error)));
+          })
+          .then(resolve, reject);
+      });
+    } finally {
+      finished.abort();
+    }
+  }
+
+  /** One at a time, so many files at once do not each start Java while the server needs the computer too. */
+  private inTurn<T>(run: () => Promise<T>, signal: AbortSignal): Promise<T> {
+    const turn = this.lastTurn.then(() => {
+      if (signal.aborted || this.server.isReady) {
+        throw new NotNeeded();
+      }
+      return run();
+    });
+    this.lastTurn = turn.catch(() => undefined);
+    return turn;
   }
 
   private serverFailed(error: unknown): void {
