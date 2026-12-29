@@ -2,7 +2,7 @@
 // tests against that copy: node scripts/test-installed.mjs <file.vsix>
 // Needs the compiled tests in out/, which packaging leaves there.
 import { spawnSync } from 'node:child_process';
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { downloadAndUnzipVSCode, resolveCliArgsFromVSCodeExecutablePath, runTests } from '@vscode/test-electron';
@@ -42,15 +42,33 @@ console.log(bundled ? 'Bundled Java is there and executable' : `No bundled Java,
 // VS Code only runs tests for an extension in development, so give it an empty one.
 mkdirSync(empty);
 writeFileSync(path.join(empty, 'package.json'), JSON.stringify({ name: 'empty', publisher: 'test', version: '0.0.1', engines: { vscode: '*' } }));
+// Adds how long each check took to the extension's log.
+mkdirSync(path.join(userData, 'User'), { recursive: true });
+writeFileSync(path.join(userData, 'User', 'settings.json'), JSON.stringify({ 'OfflineW3cHTMLValidator.enableDebugLogging': true }));
 const env = { INSTALLED_IN: extensions };
 if (bundled) {
 	// Proves that it does not need Java on the computer.
 	env.JAVA_HOME = '';
 }
-await runTests({
-	vscodeExecutablePath,
-	extensionDevelopmentPath: empty,
-	extensionTestsPath: path.join(root, 'scripts', 'installed-tests.cjs'),
-	extensionTestsEnv: env,
-	launchArgs: [path.join(root, 'test', 'fixtures'), `--extensions-dir=${extensions}`, `--user-data-dir=${userData}`],
-});
+try {
+	await runTests({
+		vscodeExecutablePath,
+		extensionDevelopmentPath: empty,
+		extensionTestsPath: path.join(root, 'scripts', 'installed-tests.cjs'),
+		extensionTestsEnv: env,
+		launchArgs: [path.join(root, 'test', 'fixtures'), `--extensions-dir=${extensions}`, `--user-data-dir=${userData}`],
+	});
+} catch (error) {
+	printExtensionLog();
+	throw error;
+}
+
+/** Shows which step was slow or went wrong: starting, reaching the server or a check. */
+function printExtensionLog() {
+	const logs = path.join(userData, 'logs');
+	const files = existsSync(logs)
+		? readdirSync(logs, { recursive: true }).filter((file) => path.basename(file).endsWith('W3C HTML Validator.log'))
+		: [];
+	console.log(files.length ? '\nThe log of the extension:' : '\nThe extension wrote no log');
+	files.forEach((file) => console.log(readFileSync(path.join(logs, file), 'utf8')));
+}
