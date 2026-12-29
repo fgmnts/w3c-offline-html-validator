@@ -6,6 +6,7 @@ import * as path from "path";
 import { CheckRequest } from "./cli";
 import { Runtime } from "./runtime";
 import { HostMessage, HostOptions, USER_AGENT, hostAddress } from "./serverProtocol";
+import { assertSafeServer } from "./updater";
 
 /** A window lets go of the server when it has not validated anything for this long. */
 const IDLE_MS = 10 * 60_000;
@@ -83,6 +84,7 @@ export class SharedServer {
     const address = hostAddress(runtime, preferred);
     if (this.connection?.address !== address) {
       this.disconnect();
+      assertSafeServer(runtime.jar);
       const options = { address, java: runtime.java, jar: runtime.jar, port: preferred, lingerMs: this.lingerMs };
       const connection = openConnection(options, () => {
         if (this.connection === connection) {
