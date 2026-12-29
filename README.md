@@ -243,6 +243,8 @@ Contributions are welcome! Please follow these steps:
 
 6. **Release** (maintainers):
 
+   - New versions of the checker come by themselves: every day the **Update checker** workflow looks for a `vnu-jar` release that is at least 7 days old, or that fixes a known vulnerability. It raises the version, adds a line to the changelog, tests everything, merges into `develop` and opens the pull request to `main`. Only merging that one is left. When a test fails, its pull request to `develop` stays open.
+   - For other changes, follow these steps:
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
    - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
    - GitHub is often short of Apple Silicon machines, and cancels a job that waits 15 minutes for one. The **Retry lost jobs** workflow runs those again by itself; after five hours, choose **Re-run failed jobs**.
