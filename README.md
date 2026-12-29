@@ -155,6 +155,8 @@ By default the validator keeps running in the background, so a check takes milli
 
 It starts when you open a window with files to validate, and again when you edit such a file after a break, so the first check does not have to wait for it.
 
+On a slow or busy computer that start can take longer. After 3 seconds, files are then checked separately, one at a time, until the validator is ready.
+
 It only listens on your own computer, on a free port. Set `OfflineW3cHTMLValidator.serverPort` to choose the port; when that one is taken, it uses another. The log shows the address.
 
 On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. `validateOnType` has no effect then.
@@ -245,6 +247,9 @@ Contributions are welcome! Please follow these steps:
 
 6. **Release** (maintainers):
 
+   - Every day the **Update checker** workflow looks for a `vnu-jar` release that is at least 7 days old, or that fixes a known vulnerability. It opens a pull request to `develop` with the new version and a line in the changelog. It never merges.
+   - CI first verifies such a version, before it runs anything from it: whether the official project built it, and what changed. Open **Verify the checker** in the checks of the pull request and read its **Summary**. The 7 days and this check protect against a hijacked package, so read it before you merge. Then continue with the **Promote** step below.
+   - For other changes, follow these steps:
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
    - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
    - GitHub is often short of Apple Silicon machines, and cancels a job that waits 15 minutes for one. The **Retry lost jobs** workflow runs those again by itself; after five hours, choose **Re-run failed jobs**.
