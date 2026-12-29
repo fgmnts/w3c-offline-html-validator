@@ -29,6 +29,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      - name: Test the scripts that guard it
+        run: |
+          node --test .github/scripts/update-checker.test.mjs
+          python3 -B -m unittest discover .github/scripts "*_test.py"
       - run: python3 .github/scripts/verify-checker.py
         env:
           # Can only read; without it GitHub answers too few questions.
