@@ -5,12 +5,8 @@ on:
   push:
     branches: [main, develop]
   workflow_dispatch:
-  # The release and update workflows build with these same jobs.
+  # The release workflow builds with these same jobs.
   workflow_call:
-    inputs:
-      ref:
-        description: Commit to test, instead of the one that started the workflow
-        type: string
 
 permissions:
   contents: read
@@ -23,10 +19,26 @@ env:
   JAVA_VERSION: "21"
 
 jobs:
+  # Before anything uses a new version of the checker. The outcome is in the summary of the run.
+  verify:
+    name: Verify the checker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - run: python3 .github/scripts/verify-checker.py
+        env:
+          # Can only read; without it GitHub answers too few questions.
+          GH_TOKEN: ${{ github.token }}
+
   # Tests and package share a job, so each platform needs only one machine.
   # Apple Silicon ones are scarce, and a job that does not get one is cancelled.
   package:
     name: Test and package ${{ matrix.target }}
+    needs: verify
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
@@ -46,8 +58,6 @@ jobs:
       UNIVERSAL: ${{ matrix.target == 'universal' }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -96,7 +106,7 @@ jobs:
   gate:
     name: CI passed
     if: always()
-    needs: package
+    needs: [verify, package]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

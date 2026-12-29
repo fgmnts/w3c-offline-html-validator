@@ -1,35 +1,32 @@
 name: Update checker
 
-# Keeps the bundled checker (vnu-jar) current, up to the point where a person
-# decides: it changes the versions and the changelog, tests that, merges it into
-# develop and opens the pull request to main. Merging that one publishes.
+# Opens a pull request to develop when there is a new version of the bundled
+# checker (vnu-jar). It never merges: a person reads what "Verify the checker"
+# in CI says about the version, and decides.
 #
-# A release must be 7 days old, unless it fixes a known vulnerability. Dependabot
-# cannot do this: its security updates always go to main, which only takes develop.
+# A release must be 7 days old, so others have time to notice a hijacked one,
+# unless it fixes a known vulnerability. Dependabot cannot do this: its security
+# updates always go to main, which only takes develop.
 on:
   schedule:
     - cron: "23 5 * * *"
-  # Also tries an update again that failed before.
+  # Also refreshes a pull request that is open.
   workflow_dispatch:
 
 permissions: {}
 
 concurrency: update-checker
 
-env:
-  BRANCH: update/vnu-jar
-
 jobs:
-  # Can write, so it does not run anything from the new release.
-  prepare:
-    name: Look for a new release
+  update:
+    name: Look for a new version
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    # Can write, so it does not run anything from the new version.
     permissions:
+      actions: write
       contents: write
       pull-requests: write
-    outputs:
-      sha: ${{ steps.push.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,58 +38,10 @@ jobs:
         run: node .github/scripts/update-checker.mjs >> "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-      - id: push
-        if: steps.update.outputs.checker
+      - if: steps.update.outputs.checker
         run: bash .github/scripts/push-checker-update.sh
         env:
-          GH_TOKEN: ${{ github.token }}
+          BRANCH: update/vnu-jar
           CHECKER: ${{ steps.update.outputs.checker }}
+          GH_TOKEN: ${{ github.token }}
           TITLE: ${{ steps.update.outputs.title }}
-
-  # Runs the new release, so it can only read.
-  test:
-    needs: prepare
-    if: needs.prepare.outputs.sha
-    permissions:
-      actions: read
-      contents: read
-    uses: ./.github/workflows/ci.yml
-    with:
-      ref: ${{ needs.prepare.outputs.sha }}
-
-  # Can write again, and only uses scripts that were on develop already.
-  merge:
-    name: Merge and open the pull request to main
-    needs: [prepare, test]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      actions: write
-      contents: write
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: develop
-          fetch-depth: 0
-      - name: Every test and package job succeeded
-        run: bash .github/scripts/require-success.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Merge into develop
-        # Refuses when somebody changed the branch after the tests.
-        run: gh pr merge "$BRANCH" --merge --match-head-commit "$SHA"
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ needs.prepare.outputs.sha }}
-      # GitHub starts no workflows for what a workflow pushes, and main needs this check.
-      - name: Start CI on develop
-        run: gh workflow run ci.yml --ref develop
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: Open or refresh the pull request to main
-        run: |
-          git fetch origin
-          bash .github/scripts/promote.sh
-        env:
-          GH_TOKEN: ${{ github.token }}
