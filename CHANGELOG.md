@@ -2,6 +2,17 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Security
+
+- The extension no longer downloads newer versions of the checker. It only uses the one in its own package, which is verified before each release. Newer checkers now come with a new version of the extension. The extension no longer connects to the internet at all.
+
+### Removed
+
+- The `autoUpdate` setting and the command **Update Validator Now**. You can delete the setting; when you leave it, it does nothing.
+- Checkers that versions 0.2.0 to 0.2.2 downloaded. They are no longer used, and are deleted when the extension starts.
+
 ## [0.2.2]
 
 ### Fixed

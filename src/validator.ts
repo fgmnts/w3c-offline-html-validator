@@ -6,7 +6,6 @@ import { applyFilters } from "./filter";
 import { log } from "./log";
 import { resolveRuntime } from "./runtime";
 import { readSettings } from "./settings";
-import { ValidatorStore } from "./updater";
 import { Issue, Severity } from "./vnu";
 
 /** Marks our diagnostics in the Problems pane. */
@@ -51,10 +50,7 @@ export class Validator implements vscode.Disposable {
   /** Fires when the state of any document changes. */
   readonly onDidChange = this.changed.event;
 
-  constructor(
-    private readonly extensionPath: string,
-    private readonly store: ValidatorStore
-  ) {}
+  constructor(private readonly extensionPath: string) {}
 
   /** The outcome for the document as it is now, or undefined when it was not checked yet. */
   stateOf(document: vscode.TextDocument): State | undefined {
@@ -71,7 +67,7 @@ export class Validator implements vscode.Disposable {
   warmUp(): void {
     const { validationMode, javaPath } = readSettings();
     if (validationMode === "server") {
-      void this.engine.warmUp(() => resolveRuntime(this.extensionPath, javaPath, this.store.current().jar));
+      void this.engine.warmUp(() => resolveRuntime(this.extensionPath, javaPath));
     }
   }
 
@@ -173,7 +169,7 @@ export class Validator implements vscode.Disposable {
     const settings = readSettings(uri);
     try {
       const started = Date.now();
-      const runtime = resolveRuntime(this.extensionPath, settings.javaPath, this.store.current().jar);
+      const runtime = resolveRuntime(this.extensionPath, settings.javaPath);
       const request = { ...settings, text, contentType, signal };
       const report = await this.engine.check(runtime, mode ?? settings.validationMode, request);
       const filterFile = await readFilterFile(uri, settings.filterFile);

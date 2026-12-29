@@ -16,7 +16,7 @@ function folderWithJava(...inside: string[]): string {
 
 test("uses the bundled runtime when the package has one", () => {
   const extension = folderWithJava("validator", "runtime");
-  const runtime = resolveRuntime(extension, "", undefined, {});
+  const runtime = resolveRuntime(extension, "", {});
   assert.equal(runtime.java, path.join(extension, "validator", "runtime", "bin", `java${exe}`));
   assert.equal(runtime.jar, path.join(extension, "validator", "vnu.jar"));
   assert.equal(runtime.bundled, true);
@@ -33,8 +33,8 @@ test("a configured Java wins, as an executable or as a JAVA_HOME folder", () => 
 test("without a bundled runtime, falls back to JAVA_HOME and then the PATH", () => {
   const extension = fs.mkdtempSync(path.join(os.tmpdir(), "empty-"));
   const home = folderWithJava();
-  assert.equal(resolveRuntime(extension, "", undefined, { JAVA_HOME: home }).java, path.join(home, "bin", `java${exe}`));
-  assert.equal(resolveRuntime(extension, "", undefined, {}).java, "java");
+  assert.equal(resolveRuntime(extension, "", { JAVA_HOME: home }).java, path.join(home, "bin", `java${exe}`));
+  assert.equal(resolveRuntime(extension, "", {}).java, "java");
 });
 
 test("repairs a bundled runtime that is not executable", { skip: process.platform === "win32" }, () => {
