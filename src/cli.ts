@@ -47,7 +47,7 @@ export async function runOnce(runtime: Runtime, request: CheckRequest): Promise<
 }
 
 /** Runs Java to completion and resolves with its stdout. */
-export function runJava(runtime: Runtime, args: string[], signal: AbortSignal, input = ""): Promise<string> {
+function runJava(runtime: Runtime, args: string[], signal: AbortSignal, input = ""): Promise<string> {
   return new Promise((resolve, reject) => {
     const timeout = AbortSignal.timeout(TIMEOUT_MS);
     const child = spawn(runtime.java, args, { signal: AbortSignal.any([signal, timeout]), windowsHide: true });

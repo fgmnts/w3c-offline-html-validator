@@ -39,9 +39,9 @@ function makeExecutable(file: string): void {
 export function resolveRuntime(
   extensionPath: string,
   javaPath: string,
-  jar = path.join(extensionPath, "validator", "vnu.jar"),
   env: NodeJS.ProcessEnv = process.env
 ): Runtime {
+  const jar = path.join(extensionPath, "validator", "vnu.jar");
   const configured = javaPath.trim();
   if (configured) {
     const inHome = path.join(configured, "bin", `java${exe}`);

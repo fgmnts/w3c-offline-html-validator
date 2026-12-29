@@ -3,10 +3,10 @@ import * as http from "http";
 import * as net from "net";
 import * as os from "os";
 import * as path from "path";
+import { assertSafeServer } from "./bundledChecker";
 import { CheckRequest } from "./cli";
 import { Runtime } from "./runtime";
 import { HostMessage, HostOptions, USER_AGENT, hostAddress } from "./serverProtocol";
-import { assertSafeServer } from "./updater";
 
 /** A window lets go of the server when it has not validated anything for this long. */
 const IDLE_MS = 10 * 60_000;
