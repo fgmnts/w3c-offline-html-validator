@@ -155,6 +155,8 @@ By default the validator keeps running in the background, so a check takes milli
 
 It starts when you open a window with files to validate, and again when you edit such a file after a break, so the first check does not have to wait for it.
 
+On a slow or busy computer that start can take longer. After 3 seconds, files are then checked separately, one at a time, until the validator is ready.
+
 It only listens on your own computer, on a free port. Set `OfflineW3cHTMLValidator.serverPort` to choose the port; when that one is taken, it uses another. The log shows the address.
 
 On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` to `singleRun`. Then the validator starts for each check and stops right after. `validateOnType` has no effect then.

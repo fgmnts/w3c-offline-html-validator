@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Fixed
+
+- On a slow or busy computer, the first check no longer waits for the validator server. When that is not ready after 3 seconds, files are checked separately, one at a time, until it is. The first result could take more than 30 seconds before.
+- The server gets 3 minutes to start instead of 30 seconds. It was stopped and started all over while it was still busy starting.
+
 ## [0.2.1]
 
 ### Security

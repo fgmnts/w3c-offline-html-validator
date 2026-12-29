@@ -14,6 +14,8 @@ const IDLE_MS = 10 * 60_000;
 const LINGER_MS = 30_000;
 const START_TIMEOUT_MS = 40_000;
 const CHECK_TIMEOUT_MS = 30_000;
+/** A computer that is not very slow or busy has the server ready within this time. */
+const HEAD_START_MS = 3000;
 
 /** Makes Java load what most checks need. */
 const WARM_UP = `<!DOCTYPE html><html lang="en"><head><title>x</title><style>a { color: red }</style></head>
@@ -21,9 +23,14 @@ const WARM_UP = `<!DOCTYPE html><html lang="en"><head><title>x</title><style>a {
 
 interface Connection {
   address: string;
+  openedAt: number;
+  ready: boolean;
   port: Promise<number>;
   close: () => void;
 }
+
+/** This window let go of the server while it was still starting. */
+export class Disconnected extends Error {}
 
 /** This window's connection to the server that all windows share. */
 export class SharedServer {
@@ -34,8 +41,14 @@ export class SharedServer {
     private readonly idleMs = IDLE_MS,
     private readonly lingerMs = LINGER_MS,
     private readonly preferredPort: () => number = () => 0,
-    private readonly onReady: (port: number) => void = () => undefined
+    private readonly onReady: (port: number) => void = () => undefined,
+    private readonly headStartMs = HEAD_START_MS
   ) {}
+
+  /** Whether checks can go to the server without waiting for it to start. */
+  get isReady(): boolean {
+    return this.connection?.ready ?? false;
+  }
 
   /** Starts the server ahead of the next check. When it runs already, this only keeps it running. */
   async warmUp(runtime: () => Runtime, signal: AbortSignal): Promise<void> {
@@ -46,11 +59,11 @@ export class SharedServer {
     }
   }
 
-  /** Resolves with the checker's JSON output. */
-  async check(runtime: Runtime, request: CheckRequest): Promise<string> {
+  /** Resolves with the checker's JSON output. Calls `onSlowStart` when the server takes long to get ready. */
+  async check(runtime: Runtime, request: CheckRequest, onSlowStart: () => void = () => undefined): Promise<string> {
     clearTimeout(this.idle);
     try {
-      const port = await this.connect(runtime);
+      const port = await this.untilReady(runtime, onSlowStart);
       try {
         return await post(port, request);
       } catch (error) {
@@ -59,10 +72,21 @@ export class SharedServer {
         }
         // The server may have stopped since the last check; a second failure is real.
         this.disconnect();
-        return await post(await this.connect(runtime), request);
+        return await post(await this.untilReady(runtime, onSlowStart), request);
       }
     } finally {
       this.restartIdle();
+    }
+  }
+
+  private async untilReady(runtime: Runtime, onSlowStart: () => void): Promise<number> {
+    const { port, openedAt } = this.connect(runtime);
+    // Never fires for a server that is ready, because then the port is there first.
+    const slow = setTimeout(onSlowStart, Math.max(0, openedAt + this.headStartMs - Date.now()));
+    try {
+      return await port;
+    } finally {
+      clearTimeout(slow);
     }
   }
 
@@ -79,7 +103,7 @@ export class SharedServer {
     this.connection = undefined;
   }
 
-  private connect(runtime: Runtime): Promise<number> {
+  private connect(runtime: Runtime): Connection {
     const preferred = this.preferredPort();
     const address = hostAddress(runtime, preferred);
     if (this.connection?.address !== address) {
@@ -92,9 +116,15 @@ export class SharedServer {
         }
       });
       this.connection = connection;
-      connection.port.then(this.onReady, () => undefined);
+      connection.port.then(
+        (port) => {
+          connection.ready = true;
+          this.onReady(port);
+        },
+        () => undefined
+      );
     }
-    return this.connection!.port;
+    return this.connection!;
   }
 }
 
@@ -108,15 +138,16 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
 
   const port = new Promise<number>((resolve, reject) => {
     let nextStart = 0;
-    const fail = (reason: string) => {
+    const fail = (reason: string) => failWith(new Error(reason));
+    const failWith = (error: Error) => {
       closed = true;
       socket?.destroy();
       onLost();
-      reject(new Error(reason));
+      reject(error);
     };
     const attempt = () => {
       if (closed) {
-        return fail("The connection was closed");
+        return failWith(new Disconnected("The connection was closed"));
       }
       let received = "";
       let answered = false;
@@ -145,7 +176,7 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
         if (answered) {
           onLost();
         } else if (closed) {
-          fail("The connection was closed");
+          failWith(new Disconnected("The connection was closed"));
         } else if (Date.now() > deadline) {
           fail("Could not reach the validator server");
         } else {
@@ -159,6 +190,8 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
   port.catch(() => undefined);
   return {
     address: options.address,
+    openedAt: Date.now(),
+    ready: false,
     port,
     close: () => {
       closed = true;

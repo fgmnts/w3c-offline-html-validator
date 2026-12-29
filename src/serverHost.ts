@@ -10,7 +10,8 @@ import { CHECKER_JAVA_ARGS } from "./runtime";
 import { HostMessage, HostOptions, USER_AGENT } from "./serverProtocol";
 
 const FAILURE_LINGER_MS = 2000;
-const START_TIMEOUT_MS = 30_000;
+/** Long, because no check waits for this: a slow or busy computer runs them separately in the meantime. */
+const START_TIMEOUT_MS = 3 * 60_000;
 
 const options: HostOptions = JSON.parse(process.argv[2]);
 const windows = new Set<net.Socket>();
