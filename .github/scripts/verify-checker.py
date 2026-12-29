@@ -2,7 +2,7 @@
 """Checks whether a new version of vnu-jar is what the official project built.
 
 Runs before anything uses the new version, and runs nothing from it. It compares
-the version in package-lock.json with the one on main, says in plain words what
+vnu-jar in package-lock.json with the one on main, says in plain words what
 it found, and fails when something is wrong.
 
 Usage: verify-checker.py [version [previous version]]
@@ -38,6 +38,18 @@ good, bad, notes = [], [], []
 def check(ok, yes, no):
     (good if ok else bad).append(yes if ok else no)
     return ok
+
+
+def check_lock(locked, on_main):
+    """What npm will install: the version number alone does not say where it comes from."""
+    version = locked["version"]
+    check(locked.get("resolved") == f"{REGISTRY}/vnu-jar/-/vnu-jar-{version}.tgz",
+          "package-lock.json takes it from the npm registry.",
+          f"package-lock.json takes it from another place: {locked.get('resolved')}.")
+    if version == on_main["version"]:
+        same = all(locked.get(key) and locked.get(key) == on_main.get(key) for key in ("resolved", "integrity"))
+        check(same, "Its address and checksum are the same as on main.",
+              "The version is the same as on main, but its address or checksum in package-lock.json is not.")
 
 
 def check_age(published, fixes, now):
@@ -233,9 +245,17 @@ def main():
     if len(sys.argv) > 2:
         previous = sys.argv[2]
     else:
-        previous = fetch_json(f"https://raw.githubusercontent.com/{HERE}/main/package.json")["devDependencies"]["vnu-jar"]
-    if version == previous:
-        report = f"The checker is still {version}, the version on main. Nothing to verify."
+        on_main = fetch_json(f"https://raw.githubusercontent.com/{HERE}/main/package-lock.json")
+        on_main = on_main["packages"]["node_modules/vnu-jar"]
+        previous = on_main["version"]
+        if version == locked["version"]:
+            check_lock(locked, on_main)
+    if version == previous and not bad:
+        report = f"The checker is still {version}, exactly as on main. Nothing to verify."
+    elif version == previous:
+        report = "\n".join([f"## Checker {version}", "", "**Do not use this.** It is not the checker that is on main.", "",
+                            *(f"- ❌ {line}" for line in bad)])
+        print(f"::error title=Checker {version}::It is not the checker that is on main.")
     else:
         try:
             changes = verify(version, previous, locked["integrity"] if version == locked["version"] else None)

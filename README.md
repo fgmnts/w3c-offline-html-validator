@@ -248,7 +248,7 @@ Contributions are welcome! Please follow these steps:
 6. **Release** (maintainers):
 
    - Every day the **Update checker** workflow looks for a `vnu-jar` release that is at least 7 days old. It opens a pull request to `develop` with the new version and a line in the changelog. It never merges. A version that fixes a known vulnerability also waits 7 days; until then the **Summary** of the run says which version is waiting and until when.
-   - CI first verifies any new version, before it runs anything from it: whether it is 7 days old, whether the official project built it, and what changed. Open **Verify the checker** in the checks of the pull request and read its **Summary**. The 7 days and this check protect against a hijacked package, so read it before you merge. Then continue with the **Promote** step below.
+   - CI first verifies any new version, before it runs anything from it: whether it is 7 days old, whether the official project built it, and what changed. When the version number stays the same, its address and checksum must stay the same too. Open **Verify the checker** in the checks of the pull request and read its **Summary**. The 7 days and this check protect against a hijacked package, so read it before you merge. Then continue with the **Promote** step below.
    - For other changes, follow these steps:
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
    - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
