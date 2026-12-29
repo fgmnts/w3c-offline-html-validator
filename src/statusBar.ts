@@ -22,7 +22,7 @@ export class StatusBar implements vscode.Disposable {
   }
 
   /** Shows the state of the active document; undefined means not checked yet. */
-  update(enabled: boolean, state: State | undefined): void {
+  update(enabled: boolean, state: State | undefined, waitingForServer: boolean): void {
     // Icons come after the name, so that stays in one place.
     let text = "W3C";
     let summary = "Not validated yet";
@@ -33,6 +33,9 @@ export class StatusBar implements vscode.Disposable {
     if (!enabled) {
       text = "W3C $(circle-slash)";
       summary = "Validation is off in this workspace";
+    } else if (waitingForServer) {
+      text = "W3C $(loading~spin) starting…";
+      summary = "Starting the checker. This takes a few seconds; after that, checks are fast.";
     } else if (state?.kind === "running") {
       text = "W3C $(loading~spin)";
       summary = "Validating…";

@@ -42,7 +42,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
   | SVG (`.svg`) | with `checkSvg` |
   | PHP, Twig, Vue, Nunjucks and other templates | with `languages` |
 
-- **Status bar**: shows the number of problems in the current file, or a green check when there are none. Click it to open the Problems pane; hover for more actions. It changes together with the problems, at the next check. To change the green, set `offlineW3C.passedForeground` in `workbench.colorCustomizations`.
+- **Status bar**: shows the number of problems in the current file, or a green check when there are none. Click it to open the Problems pane; hover for more actions. It changes together with the problems, at the next check. While the validator server starts, which takes a few seconds, it says `starting…`. To change the green, set `offlineW3C.passedForeground` in `workbench.colorCustomizations`.
 - **Native on every platform**: Windows and Linux (x64 and arm64) and macOS (Apple Silicon and Intel).
 
 ---

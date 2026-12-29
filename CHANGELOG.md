@@ -2,6 +2,12 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Added
+
+- The status bar shows `starting…` while the validator server starts, so it is clear why the first check takes a few seconds.
+
 ## [0.2.3]
 
 ### Security
