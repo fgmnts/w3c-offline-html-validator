@@ -9,8 +9,8 @@ export const fixture = (name: string) => vscode.Uri.file(path.join(fixtures, nam
 export const messagesFor = (uri: vscode.Uri) =>
   vscode.languages.getDiagnostics(uri).filter(({ source }) => source === "W3C").map(({ message }) => message);
 
-export async function until(what: string, check: () => boolean): Promise<void> {
-  for (let i = 0; i < 300; i++) {
+export async function until(what: string, check: () => boolean, seconds = 30): Promise<void> {
+  for (let i = 0; i < seconds * 10; i++) {
     if (check()) {
       return;
     }
