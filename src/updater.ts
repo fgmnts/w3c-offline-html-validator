@@ -47,6 +47,22 @@ export function compareVersions(a: string, b: string): number {
   return left[0] - right[0] || left[1] - right[1] || left[2] - right[2];
 }
 
+/** Older ones let anyone who can reach their server run commands (CVE-2026-161211). */
+const SAFE_SERVER_VERSION = "26.12.22";
+
+/** Throws unless the server of this checker is safe to run. */
+export function assertSafeServer(jar: string): void {
+  const folder = path.dirname(jar);
+  const file = path.join(folder, "vnu.json");
+  // A downloaded checker is in a folder named after its version.
+  const version = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).version : path.basename(folder);
+  if (!isVersion(version) || compareVersions(version, SAFE_SERVER_VERSION) < 0) {
+    throw new Error(
+      `Checker ${version} has a known security problem in its server, which needs ${SAFE_SERVER_VERSION} or newer. Run “W3C: Update Validator Now”.`
+    );
+  }
+}
+
 const isVersion = (name: string) => /^\d+\.\d+\.\d+$/.test(name);
 
 /** The newest release that is newer than `current` and has passed the grace period. */
