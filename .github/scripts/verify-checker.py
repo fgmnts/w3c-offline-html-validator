@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HERE = "fgmnts/w3c-offline-html-validator"
 PROJECT = "validator/validator"
@@ -38,6 +38,21 @@ good, bad, notes = [], [], []
 def check(ok, yes, no):
     (good if ok else bad).append(yes if ok else no)
     return ok
+
+
+def check_age(published, fixes, now):
+    """A security fix has to wait as long as any other version."""
+    if fixes:
+        good.append(f"It fixes {', '.join(fixes)}.")
+    try:
+        published = datetime.fromisoformat(published.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        bad.append("npm does not say when it was published.")
+        return
+    age = (now - published).total_seconds() / 86400
+    ready = published + timedelta(days=GRACE_DAYS)
+    check(age >= GRACE_DAYS, f"It has been out for {age:.1f} days.",
+          f"It is only {age:.1f} days old. Wait until it is {GRACE_DAYS} days old, on {ready:%Y-%m-%d %H:%M} UTC.")
 
 
 def fetch(url):
@@ -199,14 +214,7 @@ def verify(version, previous, locked):
     known = [item["ghsa_id"] for item in affects(version)]
     check(not known, "It has no known vulnerabilities.", f"It has known vulnerabilities: {', '.join(known)}.")
     fixes = [item["ghsa_id"] for item in affects(previous) if item["ghsa_id"] not in known]
-    published = datetime.fromisoformat(registry["time"][version].replace("Z", "+00:00"))
-    age = (datetime.now(timezone.utc) - published).total_seconds() / 86400
-    if fixes and age < GRACE_DAYS:
-        notes.append(f"**It is only {age:.1f} days old.** That is allowed because it fixes {', '.join(fixes)}, "
-                     "but others have had little time to notice a problem.")
-    else:
-        check(age >= GRACE_DAYS, f"It has been out for {age:.1f} days.",
-              f"It is only {age:.1f} days old, and fixes no known vulnerability. Wait until it is {GRACE_DAYS} days old.")
+    check_age(registry["time"].get(version), fixes, datetime.now(timezone.utc))
 
     group = lambda names: ", ".join(
         f"{name} ({number})" for name, number in Counter("/".join(name.split("/")[:3]) for name in names).most_common(12)

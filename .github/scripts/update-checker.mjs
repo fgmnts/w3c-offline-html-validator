@@ -2,7 +2,7 @@
 // when there is a release to move to. It runs nothing from that release: npm only
 // reads its description. Prints what happened as lines for $GITHUB_OUTPUT.
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 const GRACE_DAYS = 7;
 const REPO = "fgmnts/w3c-offline-html-validator";
@@ -19,35 +19,55 @@ async function getJson(url, headers = {}) {
   return response.json();
 }
 
-/** The version that fixes every known vulnerability of `current`, with links to them. */
-async function findFix(current) {
+/** What npm says about every version of vnu-jar. */
+const getRegistry = () => getJson("https://registry.npmjs.org/vnu-jar");
+
+/** The known vulnerabilities of this version. */
+function getAdvisories(version) {
   const token = process.env.GH_TOKEN;
-  const advisories = await getJson(
-    `https://api.github.com/advisories?ecosystem=npm&affects=vnu-jar@${current}&per_page=100`,
+  return getJson(
+    `https://api.github.com/advisories?ecosystem=npm&affects=vnu-jar@${version}&per_page=100`,
     token ? { Authorization: `Bearer ${token}` } : {}
   );
-  const fixes = advisories
-    .map(({ ghsa_id: id, vulnerabilities }) => ({
-      id,
-      version: vulnerabilities.find(({ package: { ecosystem, name } }) => ecosystem === "npm" && name === "vnu-jar")
-        ?.first_patched_version,
-    }))
-    .filter(({ id, version }) => /^GHSA(-\w{4}){3}$/.test(id) && isVersion(version ?? "") && compare(version, current) > 0);
-  return {
-    version: fixes.map(({ version }) => version).sort(compare).at(-1),
-    links: fixes.map(({ id }) => `[${id}](https://github.com/advisories/${id})`).join(", "),
-  };
 }
 
-/** The newest release that has been out for a week, so a broken or withdrawn one is never picked up. */
-async function findRelease(current) {
-  const { time, versions } = await getJson("https://registry.npmjs.org/vnu-jar");
-  const latestDate = Date.now() - GRACE_DAYS * 24 * 60 * 60_000;
-  return Object.keys(versions)
-    .filter((version) => isVersion(version) && compare(version, current) > 0 && !versions[version].deprecated)
-    .filter((version) => Date.parse(time[version]) <= latestDate)
-    .sort(compare)
-    .at(-1);
+/**
+ * The newest release that has been out for a week, so others have had time to
+ * notice a hijacked or broken one. A security fix has to wait as well. Until it
+ * is old enough there is no update at all, as any other would still be vulnerable.
+ */
+export function chooseUpdate(current, { time, versions }, advisories, now = Date.now()) {
+  const readyAt = (version) => Date.parse(time[version]) + GRACE_DAYS * 24 * 60 * 60_000;
+  // Without a valid publication time, readyAt is NaN.
+  const usable = Object.keys(versions)
+    .filter((version) => isVersion(version) && compare(version, current) > 0)
+    .filter((version) => !versions[version].deprecated && !Number.isNaN(readyAt(version)))
+    .sort(compare);
+  const version = usable.filter((candidate) => readyAt(candidate) <= now).at(-1);
+
+  const fixes = advisories
+    .map(({ ghsa_id: id, vulnerabilities }) => ({
+      link: `[${id}](https://github.com/advisories/${id})`,
+      id,
+      fixedIn: vulnerabilities.find(({ package: { ecosystem, name } }) => ecosystem === "npm" && name === "vnu-jar")
+        ?.first_patched_version,
+    }))
+    .filter(({ id, fixedIn }) => /^GHSA(-\w{4}){3}$/.test(id) && isVersion(fixedIn ?? "") && compare(fixedIn, current) > 0);
+  const waiting = fixes
+    .filter(({ fixedIn }) => !version || compare(version, fixedIn) < 0)
+    .map(({ link, fixedIn }) => {
+      const next = usable
+        .filter((candidate) => compare(candidate, fixedIn) >= 0)
+        .sort((a, b) => readyAt(a) - readyAt(b))[0];
+      if (!next) {
+        return `${fixedIn} should fix ${link}, but npm has no usable version of it: it is missing, deprecated or without a publication time.`;
+      }
+      const until = new Date(readyAt(next)).toISOString().slice(0, 16).replace("T", " ");
+      return `${next} fixes ${link}, but is not ${GRACE_DAYS} days old yet. It waits until ${until} UTC.`;
+    });
+  return waiting.length
+    ? { version: undefined, links: "", waiting }
+    : { version, links: fixes.map(({ link }) => link).join(", "), waiting };
 }
 
 /** Adds the update to the section of `version`, which takes over an [Unreleased] one. */
@@ -77,10 +97,15 @@ export function addToChangelog(changelog, version, from, to, links) {
 
 async function main() {
   const from = readPackage().devDependencies["vnu-jar"];
-  const [fix, release] = await Promise.all([findFix(from), findRelease(from)]);
-  const to = [fix.version, release].filter(Boolean).sort(compare).at(-1);
+  const { version: to, links, waiting } = chooseUpdate(from, ...(await Promise.all([getRegistry(), getAdvisories(from)])));
   if (!to) {
-    console.error(`vnu-jar ${from} is up to date.`);
+    const report = waiting.length
+      ? `**A security fix is waiting**\n\n${waiting.map((line) => `- ${line}`).join("\n")}`
+      : `There is no newer version than ${from} that is at least ${GRACE_DAYS} days old.`;
+    console.error(report);
+    if (process.env.GITHUB_STEP_SUMMARY) {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${report}\n`);
+    }
     return;
   }
 
@@ -90,8 +115,8 @@ async function main() {
     run("npm", "version", "patch", "--no-git-tag-version", "--ignore-scripts");
   }
   const { version } = readPackage();
-  writeFileSync("CHANGELOG.md", addToChangelog(readFileSync("CHANGELOG.md", "utf8"), version, from, to, fix.links));
-  console.log(`checker=${to}\nversion=${version}\ntitle=Bundled checker ${to}${fix.links && " (security update)"}`);
+  writeFileSync("CHANGELOG.md", addToChangelog(readFileSync("CHANGELOG.md", "utf8"), version, from, to, links));
+  console.log(`checker=${to}\nversion=${version}\ntitle=Bundled checker ${to}${links && " (security update)"}`);
 }
 
 if (import.meta.filename === process.argv[1]) {
