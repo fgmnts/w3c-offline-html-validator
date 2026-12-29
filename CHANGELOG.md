@@ -2,12 +2,11 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.2]
 
 ### Fixed
 
-- On a slow or busy computer, the first check no longer waits for the validator server. When that is not ready after 3 seconds, files are checked separately, one at a time, until it is. The first result could take more than 30 seconds before.
-- The server gets 3 minutes to start instead of 30 seconds. It was stopped and started all over while it was still busy starting.
+- The first result comes sooner on a slow or busy computer. The first check used to wait until the validator server had started, sometimes for more than 30 seconds. When the server is not ready after 3 seconds, files are now checked separately, one at a time, until it is. On slow Intel Macs the first result went from 17.8 to 10.0 seconds (median). A fast computer has the server ready in time and shows no real difference.
 
 ## [0.2.1]
 
