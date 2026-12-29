@@ -16,6 +16,8 @@ const START_TIMEOUT_MS = 40_000;
 const CHECK_TIMEOUT_MS = 30_000;
 /** A computer that is not very slow or busy has the server ready within this time. */
 const HEAD_START_MS = 3000;
+/** A server that takes longer than this is reported as starting. One that runs already answers much sooner. */
+const STARTING_DELAY_MS = 200;
 
 /** Makes Java load what most checks need. */
 const WARM_UP = `<!DOCTYPE html><html lang="en"><head><title>x</title><style>a { color: red }</style></head>
@@ -25,6 +27,8 @@ interface Connection {
   address: string;
   openedAt: number;
   ready: boolean;
+  /** Whether it was reported as starting. */
+  starting: boolean;
   port: Promise<number>;
   close: () => void;
 }
@@ -42,12 +46,18 @@ export class SharedServer {
     private readonly lingerMs = LINGER_MS,
     private readonly preferredPort: () => number = () => 0,
     private readonly onReady: (port: number) => void = () => undefined,
-    private readonly headStartMs = HEAD_START_MS
+    private readonly headStartMs = HEAD_START_MS,
+    private readonly onStartingChange: () => void = () => undefined
   ) {}
 
   /** Whether checks can go to the server without waiting for it to start. */
   get isReady(): boolean {
     return this.connection?.ready ?? false;
+  }
+
+  /** Since when the server has been starting, or undefined when it is not, or only just. */
+  get startingSince(): number | undefined {
+    return this.connection?.starting ? this.connection.openedAt : undefined;
   }
 
   /** Starts the server ahead of the next check. When it runs already, this only keeps it running. */
@@ -100,7 +110,15 @@ export class SharedServer {
   disconnect(): void {
     clearTimeout(this.idle);
     this.connection?.close();
+    this.forget();
+  }
+
+  private forget(): void {
+    const wasStarting = this.connection?.starting;
     this.connection = undefined;
+    if (wasStarting) {
+      this.onStartingChange();
+    }
   }
 
   private connect(runtime: Runtime): Connection {
@@ -110,16 +128,27 @@ export class SharedServer {
       this.disconnect();
       assertSafeServer(runtime.jar);
       const options = { address, java: runtime.java, jar: runtime.jar, port: preferred, lingerMs: this.lingerMs };
-      const connection = openConnection(options, () => {
+      const onLost = () => {
         if (this.connection === connection) {
-          this.connection = undefined;
+          this.forget();
         }
-      });
+      };
+      const onWait = () => {
+        if (this.connection === connection && !connection.ready) {
+          connection.starting = true;
+          this.onStartingChange();
+        }
+      };
+      const connection = openConnection(options, onLost, onWait);
       this.connection = connection;
       connection.port.then(
         (port) => {
           connection.ready = true;
           this.onReady(port);
+          if (connection.starting) {
+            connection.starting = false;
+            this.onStartingChange();
+          }
         },
         () => undefined
       );
@@ -130,11 +159,18 @@ export class SharedServer {
 
 class CheckTimeout extends Error {}
 
-/** Connects to the host, starting one when there is none. `onLost` runs when the connection ends. */
-function openConnection(options: HostOptions, onLost: () => void): Connection {
+/**
+ * Connects to the host, starting one when there is none. `onLost` runs when the
+ * connection ends, `onWait` when the server turns out not to be ready yet.
+ */
+function openConnection(options: HostOptions, onLost: () => void, onWait: () => void): Connection {
   let socket: net.Socket | undefined;
   let closed = false;
   const deadline = Date.now() + START_TIMEOUT_MS;
+  let waiting: NodeJS.Timeout | undefined;
+  // Counts from the first sign of a host, or of none. An answer that came in while
+  // this window was busy is read before setImmediate runs.
+  const startWaiting = () => (waiting ??= setTimeout(() => setImmediate(onWait), STARTING_DELAY_MS));
 
   const port = new Promise<number>((resolve, reject) => {
     let nextStart = 0;
@@ -152,6 +188,7 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
       let received = "";
       let answered = false;
       socket = net.connect(options.address);
+      socket.on("connect", startWaiting);
       socket.on("data", (chunk) => {
         received += chunk;
         if (answered || !received.includes("\n")) {
@@ -170,6 +207,7 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
         if (!answered && !closed && ["ENOENT", "ECONNREFUSED"].includes(error.code ?? "") && Date.now() > nextStart) {
           nextStart = Date.now() + 5000;
           startHost(options);
+          startWaiting();
         }
       });
       socket.on("close", () => {
@@ -192,6 +230,7 @@ function openConnection(options: HostOptions, onLost: () => void): Connection {
     address: options.address,
     openedAt: Date.now(),
     ready: false,
+    starting: false,
     port,
     close: () => {
       closed = true;

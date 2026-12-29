@@ -6,6 +6,7 @@ import { applyFilters } from "./filter";
 import { log } from "./log";
 import { resolveRuntime } from "./runtime";
 import { readSettings } from "./settings";
+import { isWaitingForServer } from "./starting";
 import { Issue, Severity } from "./vnu";
 
 /** Marks our diagnostics in the Problems pane. */
@@ -37,17 +38,19 @@ export class Validator implements vscode.Disposable {
       const wanted = readSettings().serverPort;
       const note = wanted && wanted !== port ? ` (port ${wanted} is not available)` : "";
       log.info(`The validator server is on http://127.0.0.1:${port}/${note}`);
-    }
+    },
+    undefined,
+    () => this.changed.fire()
   );
   private readonly runs = new Map<string, AbortController>();
   private readonly timers = new Map<string, NodeJS.Timeout>();
-  private readonly results = new Map<string, { version: number; state: State }>();
+  private readonly results = new Map<string, { version: number; at: number; state: State }>();
   private batch = new AbortController();
   private readonly keepAfterClose = new Set<string>();
   private readonly changed = new vscode.EventEmitter<void>();
   private failureShown = false;
 
-  /** Fires when the state of any document changes. */
+  /** Fires when the state of any document changes, or the server starts or is ready. */
   readonly onDidChange = this.changed.event;
 
   constructor(private readonly extensionPath: string) {}
@@ -61,6 +64,15 @@ export class Validator implements vscode.Disposable {
   /** The last known outcome, which may be from before the latest edits. */
   lastStateOf(document: vscode.TextDocument): State | undefined {
     return this.results.get(document.uri.toString())?.state;
+  }
+
+  /** Whether the document has no outcome to show because the server is still starting. */
+  isWaitingForServer(document: vscode.TextDocument): boolean {
+    return (
+      isWaitingForServer(this.engine.startingSince, this.results.get(document.uri.toString()), document.version) &&
+      // Validating the workspace uses the server in the other mode too, but the checks of a file do not.
+      readSettings().validationMode === "server"
+    );
   }
 
   /** Gets the server ready for the next check. Cheap when it is, so fine to call at every edit. */
@@ -250,7 +262,7 @@ export class Validator implements vscode.Disposable {
   }
 
   private setState(key: string, version: number, state: State): void {
-    this.results.set(key, { version, state });
+    this.results.set(key, { version, at: Date.now(), state });
     this.changed.fire();
   }
 

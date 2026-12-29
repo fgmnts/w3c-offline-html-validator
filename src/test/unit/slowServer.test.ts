@@ -1,7 +1,7 @@
 import * as assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import * as http from "node:http";
-import * as net from "node:net";
+import netModule, * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { TestContext, test } from "node:test";
@@ -10,6 +10,7 @@ import { CheckRequest } from "../../cli";
 import { Engine } from "../../engine";
 import { resolveRuntime } from "../../runtime";
 import { HostMessage, hostAddress } from "../../serverProtocol";
+import { isWaitingForServer } from "../../starting";
 import { Report } from "../../vnu";
 
 process.env.XDG_RUNTIME_DIR = mkdtempSync(path.join(os.tmpdir(), "x-"));
@@ -69,7 +70,11 @@ async function slowServer(t: TestContext, headStart = HEAD_START_MS) {
   );
 
   const failures: string[] = [];
-  const engine = new Engine((reason) => failures.push(reason), () => preferred, undefined, headStart);
+  /** What the status bar is told: true when the server is starting, false when that is over. */
+  const starting: boolean[] = [];
+  const engine: Engine = new Engine((reason) => failures.push(reason), () => preferred, undefined, headStart, () =>
+    starting.push(engine.startingSince !== undefined)
+  );
   t.after(() => {
     engine.reset();
     windows.forEach((socket) => socket.destroy());
@@ -81,10 +86,14 @@ async function slowServer(t: TestContext, headStart = HEAD_START_MS) {
     windows.forEach((socket) => socket.write(`${JSON.stringify(result)}\n`));
   };
   return {
-    engine, runs, checked, failures, windows,
+    engine, runs, checked, failures, windows, starting,
     check: (text: string, signal?: AbortSignal) => engine.check(runtime, "server", request(text, signal)),
     ready: () => announce({ port: (checker.address() as net.AddressInfo).port }),
     fail: () => announce({ error: "too slow" }),
+    crash: () => {
+      message = undefined;
+      windows.forEach((socket) => socket.destroy());
+    },
   };
 }
 
@@ -245,4 +254,137 @@ test("files that wait for their turn still get checked when the server fails", a
     runs[i].finish();
   }
   assert.deepEqual((await Promise.all(reports)).map(messages), [["single: a"], ["single: b"], ["single: c"]]);
+});
+
+/** Longer than it takes before the status bar says that the server is starting. */
+const NOTICED_MS = 300;
+
+test("tells that the server is starting, until it is ready", async (t) => {
+  const { engine, check, ready, starting } = await slowServer(t, 10_000);
+  const before = Date.now();
+  const report = check("a");
+  assert.equal(engine.startingSince, undefined, "not before it has taken a moment");
+  await pause(NOTICED_MS);
+  assert.deepEqual(starting, [true]);
+  assert.ok(engine.startingSince! >= before);
+  ready();
+  await report;
+  assert.deepEqual(starting, [true, false]);
+  assert.equal(engine.startingSince, undefined);
+});
+
+test("tells it when the server starts ahead of the first check too", async (t) => {
+  const { engine, ready, starting } = await slowServer(t);
+  const warm = engine.warmUp(() => runtime);
+  await pause(NOTICED_MS);
+  assert.deepEqual(starting, [true]);
+  ready();
+  await warm;
+  assert.deepEqual(starting, [true, false]);
+});
+
+test("says nothing about a server that runs already, or is there at once", async (t) => {
+  const { engine, check, ready, starting } = await slowServer(t);
+  const first = check("a");
+  await pause(20);
+  ready();
+  await first;
+  await pause(NOTICED_MS);
+  await check("b");
+  // Like another window that shares it.
+  engine.reset();
+  await check("c");
+  await pause(NOTICED_MS);
+  assert.deepEqual(starting, []);
+});
+
+test("a busy window does not mistake a running server for a starting one", async (t) => {
+  const { engine, check, ready, starting } = await slowServer(t);
+  ready();
+  const connect = net.connect;
+  // The default export is the module itself, which the server uses too.
+  t.mock.method(netModule, "connect", (address: string) => {
+    const socket = connect(address);
+    // Blocks the whole window right after it connected, before it can read the answer.
+    const block = () => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, NOTICED_MS);
+    socket.on("connect", () => queueMicrotask(block));
+    return socket;
+  });
+  await check("a");
+  assert.deepEqual(starting, []);
+  assert.equal(engine.startingSince, undefined);
+});
+
+test("starting is over when it fails", async (t) => {
+  const { check, runs, fail, starting } = await slowServer(t);
+  const report = check("a");
+  await pause(NOTICED_MS);
+  fail();
+  await pause(50);
+  assert.deepEqual(starting, [true, false]);
+  runs[0].finish();
+  await report;
+  // It is not tried again for a while, so there is nothing to wait for.
+  const next = check("b");
+  await pause(NOTICED_MS);
+  runs[1].finish();
+  await next;
+  assert.deepEqual(starting, [true, false]);
+});
+
+test("starting is over when this window lets go of the server", async (t) => {
+  const { engine, check, starting } = await slowServer(t);
+  const run = new AbortController();
+  const report = check("a", run.signal);
+  await pause(NOTICED_MS);
+  run.abort();
+  engine.reset();
+  await assert.rejects(report);
+  assert.deepEqual(starting, [true, false]);
+
+  // And when that happens before it was told, it stays quiet.
+  const warm = engine.warmUp(() => runtime);
+  await pause(20);
+  engine.reset();
+  await warm;
+  await pause(NOTICED_MS);
+  assert.deepEqual(starting, [true, false]);
+});
+
+test("tells it again when the server starts again after a crash", async (t) => {
+  const { check, ready, crash, starting } = await slowServer(t, 10_000);
+  ready();
+  await check("a");
+  crash();
+  await pause(50);
+  assert.deepEqual(starting, []);
+  const report = check("b");
+  await pause(NOTICED_MS);
+  assert.deepEqual(starting, [true]);
+  ready();
+  assert.deepEqual(messages(await report), ["server: b"]);
+  assert.deepEqual(starting, [true, false]);
+});
+
+test("no server is starting when each check starts Java", async (t) => {
+  const { engine, runs, starting } = await slowServer(t);
+  const report = engine.check(runtime, "singleRun", request("a"));
+  await pause(NOTICED_MS);
+  runs[0].finish();
+  await report;
+  assert.deepEqual(starting, []);
+});
+
+test("a file waits for the server until it has a result", () => {
+  const done = { kind: "done" };
+  assert.ok(!isWaitingForServer(undefined, undefined, 1), "nothing is starting");
+  assert.ok(!isWaitingForServer(undefined, { version: 1, at: 5, state: { kind: "running" } }, 1));
+  assert.ok(isWaitingForServer(10, undefined, 1), "not checked yet");
+  assert.ok(isWaitingForServer(10, { version: 1, at: 12, state: { kind: "running" } }, 1));
+  // From a separate check while the server starts, and still there after more typing.
+  assert.ok(!isWaitingForServer(10, { version: 1, at: 12, state: done }, 1));
+  assert.ok(!isWaitingForServer(10, { version: 1, at: 12, state: done }, 2));
+  // From before the server had to start again.
+  assert.ok(!isWaitingForServer(10, { version: 1, at: 5, state: done }, 1), "still right, as the text is the same");
+  assert.ok(isWaitingForServer(10, { version: 1, at: 5, state: done }, 2), "the text has changed since");
 });

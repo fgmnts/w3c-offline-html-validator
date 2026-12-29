@@ -37,9 +37,15 @@ export class Engine {
     private readonly onServerFailure: (reason: string) => void = () => undefined,
     preferredPort?: () => number,
     onServerReady?: (port: number) => void,
-    headStartMs?: number
+    headStartMs?: number,
+    onStartingChange?: () => void
   ) {
-    this.server = new SharedServer(undefined, undefined, preferredPort, onServerReady, headStartMs);
+    this.server = new SharedServer(undefined, undefined, preferredPort, onServerReady, headStartMs, onStartingChange);
+  }
+
+  /** Since when the server has been starting, or undefined when there is nothing to wait for. */
+  get startingSince(): number | undefined {
+    return this.server.startingSince;
   }
 
   /** Gets the server ready, so the next check does not have to wait for it. */

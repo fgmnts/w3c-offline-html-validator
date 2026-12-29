@@ -49,7 +49,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<Api> {
     const document = vscode.window.activeTextEditor?.document;
     if (document && isSupported(document)) {
       // Stays until the next check, just like the problems in the editor.
-      statusBar.update(isEnabled(), validator.lastStateOf(document));
+      statusBar.update(isEnabled(), validator.lastStateOf(document), validator.isWaitingForServer(document));
     } else {
       statusBar.hide();
     }
