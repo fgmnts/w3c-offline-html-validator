@@ -2,6 +2,13 @@
 
 The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.2.1]
+
+### Security
+
+- The bundled checker goes from version 26.12.12 to 26.12.22, which fixes a critical vulnerability in its web server ([CVE-2026-161211](https://github.com/advisories/GHSA-h42g-x9f9-rgvr)). Version 0.2.0 runs that server by default. It only listens on your own computer, but another program there, and possibly a website open in your browser, could use it to run commands as you. Please update. Versions up to 0.1.2 do not have the server.
+- The `server` mode refuses checkers older than 26.12.22. Each check then starts the checker separately, and the log says why.
+
 ## [0.2.0]
 
 A new checker, an ignore list, more file types and much faster checks.

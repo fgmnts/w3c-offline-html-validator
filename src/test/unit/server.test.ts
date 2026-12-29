@@ -1,5 +1,6 @@
 import * as assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import * as http from "node:http";
 import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -177,4 +178,53 @@ test("a cancelled check rejects and leaves the server usable", async () => {
   await assert.rejects(cancelled);
   assert.ok(await server.check(runtime, request(page(""))));
   server.disconnect();
+});
+
+test("refuses to run a server with an unsafe checker, and uses single runs instead", async () => {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "vnu-"));
+  const jarOf = (name: string, version?: string) => {
+    const jar = path.join(folder, name, "vnu.jar");
+    mkdirSync(path.dirname(jar));
+    writeFileSync(jar, "");
+    if (version) {
+      writeFileSync(path.join(folder, name, "vnu.json"), JSON.stringify({ version }));
+    }
+    return jar;
+  };
+  // One that came with the extension, a downloaded one, and one nobody knows.
+  for (const jar of [jarOf("validator", "26.12.12"), jarOf("26.12.21"), jarOf("unknown")]) {
+    await assert.rejects(new SharedServer().check({ ...runtime, jar }, request("")), /security problem.*Update Validator Now/);
+  }
+
+  const reasons: string[] = [];
+  const engine = new Engine((reason) => reasons.push(reason));
+  // The empty jar cannot run, but the error shows that a single run was tried.
+  await assert.rejects(engine.check({ ...runtime, jar: jarOf("26.12.12") }, "server", request("")), /stopped with code/);
+  assert.match(reasons.join(), /^Checker 26\.12\.12 has a known security problem/);
+  engine.reset();
+});
+
+test("the server does not accept a schema from a request", async () => {
+  const window = new SharedServer(60_000, 200);
+  await window.check(runtime, request(page("")));
+  const port = await runningPort();
+  // Harmless, but a server that compiles this would compile a dangerous one too (CVE-2026-161211).
+  const schema = "data:application/relax-ng-compact-syntax,element%20x%20%7B%20empty%20%7D";
+  const answer = await new Promise<string>((resolve, reject) => {
+    const post = http.request(
+      {
+        host: "127.0.0.1", port, method: "POST", path: `/?out=json&schema=${encodeURIComponent(schema)}`,
+        headers: { "Content-Type": "text/html; charset=utf-8", "User-Agent": "test" },
+      },
+      (response) => {
+        let text = "";
+        response.on("data", (chunk) => (text += chunk));
+        response.on("end", () => resolve(text));
+      }
+    );
+    post.on("error", reject);
+    post.end(page(""));
+  });
+  window.disconnect();
+  assert.match(answer, /Only built-in schemas are supported/);
 });
