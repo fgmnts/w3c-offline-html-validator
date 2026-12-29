@@ -191,16 +191,16 @@ test("refuses to run a server with an unsafe checker, and uses single runs inste
     }
     return jar;
   };
-  // One that came with the extension, a downloaded one, and one nobody knows.
-  for (const jar of [jarOf("validator", "26.12.12"), jarOf("26.12.21"), jarOf("unknown")]) {
-    await assert.rejects(new SharedServer().check({ ...runtime, jar }, request("")), /security problem.*Update Validator Now/);
+  // Too old, and one nobody knows.
+  for (const jar of [jarOf("old", "26.12.12"), jarOf("unknown")]) {
+    await assert.rejects(new SharedServer().check({ ...runtime, jar }, request("")), /security problem.*Update the extension/);
   }
 
   const reasons: string[] = [];
   const engine = new Engine((reason) => reasons.push(reason));
   // The empty jar cannot run, but the error shows that a single run was tried.
-  await assert.rejects(engine.check({ ...runtime, jar: jarOf("26.12.12") }, "server", request("")), /stopped with code/);
-  assert.match(reasons.join(), /^Checker 26\.12\.12 has a known security problem/);
+  await assert.rejects(engine.check({ ...runtime, jar: jarOf("older", "26.12.9") }, "server", request("")), /stopped with code/);
+  assert.match(reasons.join(), /^Checker 26\.12\.9 has a known security problem/);
   engine.reset();
 });
 

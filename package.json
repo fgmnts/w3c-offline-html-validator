@@ -2,7 +2,7 @@
   "name": "w3c-offline-html-validator",
   "displayName": "W3C Offline HTML Validator",
   "description": "Validate HTML, XHTML, CSS and SVG with the W3C Nu Html Checker (vnu), offline. Fast checks on save or as you type, an ignore list and quick fixes. No Java needed.",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "icon": "icon.png",
   "engines": {
     "vscode": "^1.93.0"
@@ -46,11 +46,6 @@
       {
         "command": "offlineW3C.toggleValidation",
         "title": "Turn Validation On or Off in This Workspace",
-        "category": "W3C"
-      },
-      {
-        "command": "offlineW3C.updateValidator",
-        "title": "Update Validator Now",
         "category": "W3C"
       },
       {
@@ -208,12 +203,6 @@
           "type": "boolean",
           "default": true,
           "description": "VNU option: Disables language detection, so that documents are not checked for missing or mislabeled html[lang] attributes."
-        },
-        "OfflineW3cHTMLValidator.autoUpdate": {
-          "type": "boolean",
-          "default": true,
-          "scope": "application",
-          "markdownDescription": "Look for a newer version of the checker once a week and install it, when it has been out for at least 7 days. It comes from the npm registry (package `vnu-jar`, about 30 MB); nothing about you or your files is sent. Turn this off to stay entirely offline."
         },
         "OfflineW3cHTMLValidator.javaPath": {
           "type": "string",

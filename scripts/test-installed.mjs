@@ -44,7 +44,15 @@ mkdirSync(empty);
 writeFileSync(path.join(empty, 'package.json'), JSON.stringify({ name: 'empty', publisher: 'test', version: '0.0.1', engines: { vscode: '*' } }));
 // Adds how long each check took to the extension's log.
 mkdirSync(path.join(userData, 'User'), { recursive: true });
-writeFileSync(path.join(userData, 'User', 'settings.json'), JSON.stringify({ 'OfflineW3cHTMLValidator.enableDebugLogging': true }));
+const settings = { enableDebugLogging: true, autoUpdate: true };
+writeFileSync(
+	path.join(userData, 'User', 'settings.json'),
+	JSON.stringify(Object.fromEntries(Object.entries(settings).map(([name, value]) => [`OfflineW3cHTMLValidator.${name}`, value])))
+);
+// What 0.2.x left behind: the setting above, and a newer checker. Every check would fail if this one were used.
+const downloads = path.join(userData, 'User', 'globalStorage', 'fgmnts.w3c-offline-html-validator', 'vnu');
+mkdirSync(path.join(downloads, '99.1.1'), { recursive: true });
+writeFileSync(path.join(downloads, '99.1.1', 'vnu.jar'), 'not a jar');
 const env = { INSTALLED_IN: extensions };
 if (bundled) {
 	// Proves that it does not need Java on the computer.
@@ -58,6 +66,9 @@ try {
 		extensionTestsEnv: env,
 		launchArgs: [path.join(root, 'test', 'fixtures'), `--extensions-dir=${extensions}`, `--user-data-dir=${userData}`],
 	});
+	if (existsSync(downloads)) {
+		throw new Error('The checker that an older version downloaded is still there');
+	}
 } catch (error) {
 	printExtensionLog();
 	throw error;

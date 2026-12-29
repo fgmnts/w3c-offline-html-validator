@@ -2,7 +2,7 @@
 """Checks whether a new version of vnu-jar is what the official project built.
 
 Runs before anything uses the new version, and runs nothing from it. It compares
-the version in package-lock.json with the one on main, says in plain words what
+vnu-jar in package-lock.json with the one on main, says in plain words what
 it found, and fails when something is wrong.
 
 Usage: verify-checker.py [version [previous version]]
@@ -21,7 +21,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 HERE = "fgmnts/w3c-offline-html-validator"
 PROJECT = "validator/validator"
@@ -38,6 +38,33 @@ good, bad, notes = [], [], []
 def check(ok, yes, no):
     (good if ok else bad).append(yes if ok else no)
     return ok
+
+
+def check_lock(locked, on_main):
+    """What npm will install: the version number alone does not say where it comes from."""
+    version = locked["version"]
+    check(locked.get("resolved") == f"{REGISTRY}/vnu-jar/-/vnu-jar-{version}.tgz",
+          "package-lock.json takes it from the npm registry.",
+          f"package-lock.json takes it from another place: {locked.get('resolved')}.")
+    if version == on_main["version"]:
+        same = all(locked.get(key) and locked.get(key) == on_main.get(key) for key in ("resolved", "integrity"))
+        check(same, "Its address and checksum are the same as on main.",
+              "The version is the same as on main, but its address or checksum in package-lock.json is not.")
+
+
+def check_age(published, fixes, now):
+    """A security fix has to wait as long as any other version."""
+    if fixes:
+        good.append(f"It fixes {', '.join(fixes)}.")
+    try:
+        published = datetime.fromisoformat(published.replace("Z", "+00:00"))
+    except (AttributeError, ValueError):
+        bad.append("npm does not say when it was published.")
+        return
+    age = (now - published).total_seconds() / 86400
+    ready = published + timedelta(days=GRACE_DAYS)
+    check(age >= GRACE_DAYS, f"It has been out for {age:.1f} days.",
+          f"It is only {age:.1f} days old. Wait until it is {GRACE_DAYS} days old, on {ready:%Y-%m-%d %H:%M} UTC.")
 
 
 def fetch(url):
@@ -199,14 +226,7 @@ def verify(version, previous, locked):
     known = [item["ghsa_id"] for item in affects(version)]
     check(not known, "It has no known vulnerabilities.", f"It has known vulnerabilities: {', '.join(known)}.")
     fixes = [item["ghsa_id"] for item in affects(previous) if item["ghsa_id"] not in known]
-    published = datetime.fromisoformat(registry["time"][version].replace("Z", "+00:00"))
-    age = (datetime.now(timezone.utc) - published).total_seconds() / 86400
-    if fixes and age < GRACE_DAYS:
-        notes.append(f"**It is only {age:.1f} days old.** That is allowed because it fixes {', '.join(fixes)}, "
-                     "but others have had little time to notice a problem.")
-    else:
-        check(age >= GRACE_DAYS, f"It has been out for {age:.1f} days.",
-              f"It is only {age:.1f} days old, and fixes no known vulnerability. Wait until it is {GRACE_DAYS} days old.")
+    check_age(registry["time"].get(version), fixes, datetime.now(timezone.utc))
 
     group = lambda names: ", ".join(
         f"{name} ({number})" for name, number in Counter("/".join(name.split("/")[:3]) for name in names).most_common(12)
@@ -225,9 +245,17 @@ def main():
     if len(sys.argv) > 2:
         previous = sys.argv[2]
     else:
-        previous = fetch_json(f"https://raw.githubusercontent.com/{HERE}/main/package.json")["devDependencies"]["vnu-jar"]
-    if version == previous:
-        report = f"The checker is still {version}, the version on main. Nothing to verify."
+        on_main = fetch_json(f"https://raw.githubusercontent.com/{HERE}/main/package-lock.json")
+        on_main = on_main["packages"]["node_modules/vnu-jar"]
+        previous = on_main["version"]
+        if version == locked["version"]:
+            check_lock(locked, on_main)
+    if version == previous and not bad:
+        report = f"The checker is still {version}, exactly as on main. Nothing to verify."
+    elif version == previous:
+        report = "\n".join([f"## Checker {version}", "", "**Do not use this.** It is not the checker that is on main.", "",
+                            *(f"- ❌ {line}" for line in bad)])
+        print(f"::error title=Checker {version}::It is not the checker that is on main.")
     else:
         try:
             changes = verify(version, previous, locked["integrity"] if version == locked["version"] else None)

@@ -52,7 +52,7 @@ Validate **HTML, XHTML, CSS and SVG** in Visual Studio Code with the **W3C Nu Ht
 - **Visual Studio Code** version **1.93.0** or higher.
 - **Operating System**: Windows, macOS, or Linux.
 - **No additional installations required**: the packages for macOS (Apple Silicon and Intel), Linux (x64 and arm64) and Windows (x64 and arm64) contain the validator and a native Java runtime.
-- On any other platform you need **Java 17 or newer**, found through `OfflineW3cHTMLValidator.javaPath`, `JAVA_HOME` or the PATH.
+- The package for any other platform contains the validator too, but no Java. There you need **Java 17 or newer**, found through `OfflineW3cHTMLValidator.javaPath`, `JAVA_HOME` or the PATH.
 
 ---
 
@@ -79,7 +79,6 @@ In the Command Palette, under **W3C**:
 - **Validate Current File**: also works while validation is off, and for excluded files.
 - **Validate Workspace**: every HTML and XHTML file, plus CSS and SVG when those are switched on. Skips what `exclude` matches.
 - **Turn Validation On or Off in This Workspace**: also in the status bar. Use the `enabled` setting to do this for all workspaces.
-- **Update Validator Now**
 - **Show Log**
 
 ### **CSS, SVG and Templates**
@@ -163,7 +162,9 @@ On a computer with little memory, set `OfflineW3cHTMLValidator.validationMode` t
 
 ### **Updates of the Checker**
 
-The HTML standard keeps changing, and the checker with it. Once a week the extension looks for a newer version on the npm registry (package `vnu-jar`) and installs it, but only a version that has been out for at least 7 days. The download is checked against its checksum and tried out before it is used; when anything is wrong or you are offline, the current version stays. This is the only network traffic of the extension. Turn it off with `OfflineW3cHTMLValidator.autoUpdate`.
+The HTML standard keeps changing, and the checker with it. The checker is part of the extension, in every package. A newer checker comes with a new version of the extension, and VS Code installs that by itself unless you turned off automatic updates for extensions.
+
+The extension downloads nothing itself and never connects to the internet.
 
 ---
 
@@ -190,7 +191,6 @@ All names start with `OfflineW3cHTMLValidator.`
 | `autoOpenProblems` | `false` | Open the Problems pane when a file has errors. This takes focus from the editor. |
 | `noStream` | `true` | Keep reading after a parse error that would stop the streaming parser (`--no-stream`). |
 | `noLangDetect` | `true` | Do not compare the `lang` attribute with the language of the text (`--no-langdetect`). |
-| `autoUpdate` | `true` | Install newer versions of the checker, 7 days after their release. |
 | `javaPath` | `""` | Java 17+ executable or `JAVA_HOME` folder to use instead of the bundled runtime. |
 | `enableDebugLogging` | `false` | Write details of every check to the log. |
 
@@ -247,8 +247,8 @@ Contributions are welcome! Please follow these steps:
 
 6. **Release** (maintainers):
 
-   - Every day the **Update checker** workflow looks for a `vnu-jar` release that is at least 7 days old, or that fixes a known vulnerability. It opens a pull request to `develop` with the new version and a line in the changelog. It never merges.
-   - CI first verifies such a version, before it runs anything from it: whether the official project built it, and what changed. Open **Verify the checker** in the checks of the pull request and read its **Summary**. The 7 days and this check protect against a hijacked package, so read it before you merge. Then continue with the **Promote** step below.
+   - Every day the **Update checker** workflow looks for a `vnu-jar` release that is at least 7 days old. It opens a pull request to `develop` with the new version and a line in the changelog. It never merges. A version that fixes a known vulnerability also waits 7 days; until then the **Summary** of the run says which version is waiting and until when.
+   - CI first verifies any new version, before it runs anything from it: whether it is 7 days old, whether the official project built it, and what changed. When the version number stays the same, its address and checksum must stay the same too. Open **Verify the checker** in the checks of the pull request and read its **Summary**. The 7 days and this check protect against a hijacked package, so read it before you merge. Then continue with the **Promote** step below.
    - For other changes, follow these steps:
    - Raise `version` in `package.json` and move the changes in `CHANGELOG.md` under that version, on `develop`.
    - Run the **Promote develop to main** workflow under **Actions**. It opens the pull request with a list of changes, or refreshes the open one. `main` is protected: it only accepts pull requests from `develop` with a green CI.
