@@ -1,0 +1,47 @@
+name: Update checker
+
+# Opens a pull request to develop when there is a new version of the bundled
+# checker (vnu-jar). It never merges: a person reads what "Verify the checker"
+# in CI says about the version, and decides.
+#
+# A release must be 7 days old, so others have time to notice a hijacked one,
+# unless it fixes a known vulnerability. Dependabot cannot do this: its security
+# updates always go to main, which only takes develop.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  # Also refreshes a pull request that is open.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency: update-checker
+
+jobs:
+  update:
+    name: Look for a new version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # Can write, so it does not run anything from the new version.
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - id: update
+        run: node .github/scripts/update-checker.mjs >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - if: steps.update.outputs.checker
+        run: bash .github/scripts/push-checker-update.sh
+        env:
+          BRANCH: update/vnu-jar
+          CHECKER: ${{ steps.update.outputs.checker }}
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.update.outputs.title }}
