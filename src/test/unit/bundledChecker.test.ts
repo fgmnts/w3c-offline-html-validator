@@ -1,4 +1,6 @@
 import * as assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import * as fs from "node:fs";
 import * as http from "node:http";
 import { AddressInfo } from "node:net";
@@ -30,13 +32,33 @@ test("removes what 0.2.x downloaded, and nothing else", async () => {
   await removeOldDownloads(path.join(storage, "missing"));
 });
 
-test("carries on when a download cannot be removed", async () => {
+/** Makes a folder impossible to remove, and resolves with how to undo that. */
+async function lock(folder: string): Promise<() => Promise<unknown>> {
+  if (process.platform !== "win32") {
+    fs.chmodSync(folder, 0o500);
+    return async () => fs.chmodSync(folder, 0o700);
+  }
+  // Windows keeps a folder that a program runs in, like it keeps a jar that a server uses.
+  const program = spawn(process.execPath, ["-e", "console.log(1); setInterval(() => {}, 1000)"], { cwd: folder });
+  await once(program.stdout, "data");
+  return () => {
+    const stopped = once(program, "exit");
+    program.kill();
+    return stopped;
+  };
+}
+
+test("carries on when a download is locked, and removes it the next time", async () => {
   const { storage, download } = storageWithDownload();
-  // Windows has no such permission, and there it is simply removed.
-  fs.chmodSync(download, 0o500);
+  const unlock = await lock(download);
+  try {
+    await removeOldDownloads(storage);
+    assert.ok(fs.existsSync(download));
+  } finally {
+    await unlock();
+  }
   await removeOldDownloads(storage);
-  assert.equal(fs.existsSync(download), process.platform !== "win32");
-  fs.chmodSync(download, 0o700);
+  assert.deepEqual(fs.readdirSync(storage), ["other"]);
 });
 
 test("knows the version of the checker in the package", () => {
