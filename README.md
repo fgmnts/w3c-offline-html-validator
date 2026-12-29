@@ -205,7 +205,7 @@ All names start with `OfflineW3cHTMLValidator.`
 
 ## **Release Notes**
 
-**0.2.1 is a security update.** If you have 0.2.0, please install it.
+**0.2.1 was a security update.** If you still have 0.2.0, please update.
 
 See [CHANGELOG.md](CHANGELOG.md) for all changes.
 
